@@ -1,9 +1,9 @@
 enable-service-registry: false   #k控制Nacos注册配置,Dubbo注册
 spring:
   datasource:
-    url: jdbc:mysql://localhost:3306/tihai?serverTimezone=Asia/Shanghai
-    username:       #username
-    password:       #password
+    url: jdbc:mysql://localhost:3306/tihai?serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    username: root       #username
+    password: 123456       #password
   cloud:
     nacos:
       discovery:
@@ -35,8 +35,8 @@ dubbo:
 
 custom:
   thread-pool:
-    core-size: 5
-    max-size: 10
+    core-size: 1
+    max-size: 1
     keep-alive: 60
     queue-capacity: 100
     thread-name-prefix: "priority-pool-"
@@ -44,23 +44,30 @@ custom:
 
 study:
   chaoxing:
-    speed: 3
+    speed: 2
+
+ai:
+  # 火山方舟 OpenAI 兼容接口
+  base-url: https://ark.cn-beijing.volces.com/api/v3
+  # 打包与仓库中一律留空：安装后由使用者在控制台“AI 接入”里填写自己的 Key
+  # 本机真实 Key 保存在用户目录 ~/.superautostudy/ai.properties，不会进入安装包
+  api-key:
+  model: doubao-seed-2-0-mini-260428
+  # 思考模式：disabled / enabled / auto，留空则不传（非思考模型需留空）
+  thinking-type: disabled
+  # 一次请求打包的题目数
+  batch-size: 20
+  timeout: 60
 
 cors:
   allow:
     origins:
       - "http://localhost:3030"
+      - "http://localhost:8000"   #本地静态服务打开控制台页面
+      - "null"                    #直接双击 html（file://）打开时浏览器的 Origin
 
 large:
   model:
     qwen-api-key:  #通义千问api-key
-
-tiku:
-  settings:
-    endpoints:
-        - name:  #示例local,icodef,buguake,wanneng，不填写默认使用所有免费题库
-          token: 
-        - name: 
-          token:
 
 

@@ -513,7 +513,9 @@ public class QuestionAnswerService {
     }
 
     private boolean aiEnabled() {
-        return aiProperties.getApiKey() != null && !aiProperties.getApiKey().trim().isEmpty();
+        return aiProperties.getApiKey() != null && !aiProperties.getApiKey().trim().isEmpty()
+                && aiProperties.getBaseUrl() != null && !aiProperties.getBaseUrl().trim().isEmpty()
+                && aiProperties.getModel() != null && !aiProperties.getModel().trim().isEmpty();
     }
 
     /** 按题干去重后分批调 AI */
@@ -595,6 +597,11 @@ public class QuestionAnswerService {
         String base = aiProperties.getBaseUrl() == null ? "" : aiProperties.getBaseUrl().trim();
         if (base.endsWith("/")) {
             base = base.substring(0, base.length() - 1);
+        }
+        if (base.isEmpty()) {
+            // baseUrl 未配置时拼出的是相对路径，直接跳过 AI 请求，交给默认答案兜底
+            st.setMessage("AI baseUrl 未配置，跳过");
+            return Collections.emptyMap();
         }
         Request request = new Request.Builder()
                 .url(base + "/chat/completions")

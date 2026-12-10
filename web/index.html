@@ -101,6 +101,8 @@
   .field input{padding:9px 11px;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text);outline:none;transition:border-color .15s;font-size:13px}
   .field input:focus{border-color:rgba(76,154,255,.6)}
   .field input::placeholder{color:var(--text-faint)}
+  .field select{padding:9px 11px;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text);outline:none;font-size:13px;font-family:inherit}
+  .field select:focus{border-color:rgba(76,154,255,.6)}
   .form-actions{display:flex;align-items:center;gap:10px;margin-top:14px}
   .hint{font-size:11.5px;color:var(--text-faint);margin-top:9px;line-height:1.6}
   .hint code{font-family:var(--mono);font-size:11px;color:var(--text-dim);background:rgba(255,255,255,.04);padding:1px 5px;border-radius:4px}
@@ -298,6 +300,58 @@
   .bank-item button{padding:2px 8px;font-size:11px}
   .btn.danger{border-color:rgba(255,122,122,.4);color:#ff9b9b}
   .btn.danger:hover{background:rgba(255,122,122,.1)}
+
+  /* ---------- 通用弹窗 ---------- */
+  .modal-mask{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(6,9,13,.66);z-index:75;padding:24px}
+  .modal-mask.open{display:flex}
+  .modal{width:min(880px,94vw);max-height:88vh;background:var(--bg-elev);border:1px solid var(--border);border-radius:var(--radius);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 70px rgba(0,0,0,.55)}
+  .modal-head{display:flex;align-items:center;gap:10px;padding:13px 18px;border-bottom:1px solid var(--border)}
+  .modal-title{font-size:14px;font-weight:600;display:flex;align-items:center;gap:8px}
+  .modal-title svg{width:16px;height:16px;stroke:var(--accent)}
+  .modal-body{padding:16px 18px;overflow:auto}
+  .modal-foot{display:flex;align-items:center;gap:10px;padding:12px 18px;border-top:1px solid var(--border);background:rgba(255,255,255,.015)}
+  .modal-foot .spacer{flex:1}
+  .tut{margin-top:14px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);padding:12px 14px;font-size:12.5px;color:var(--text-dim);line-height:1.8}
+  .tut b{color:var(--text)}
+  .tut ol{margin:6px 0 0;padding-left:18px}
+  .tut code{font-family:var(--mono);font-size:11px;background:rgba(255,255,255,.05);padding:1px 5px;border-radius:4px}
+  .tut .mini{font-size:11.5px;color:var(--text-faint);margin-top:8px;border-top:1px dashed var(--border);padding-top:8px}
+  .ai-state{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-dim);margin-bottom:12px}
+  .ai-state .dot{width:7px;height:7px;border-radius:50%}
+  .banner{display:none;align-items:center;gap:10px;margin:14px 26px 0;padding:10px 14px;border:1px solid rgba(210,153,34,.4);background:var(--amber-soft);border-radius:var(--radius-sm);font-size:12.5px;color:#e5c07b}
+  .banner.show{display:flex}
+  .banner button{margin-left:auto}
+  .env-links{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}
+  .env-list{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+  .env-item{display:flex;gap:10px;padding:9px 11px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);font-size:12.5px}
+  .env-item .tag{flex:none;font-size:10.5px;font-weight:700;padding:1px 7px;border-radius:4px;height:fit-content;margin-top:2px}
+  .env-item.ok .tag{background:var(--green-soft);color:var(--green);border:1px solid rgba(63,185,80,.35)}
+  .env-item.bad .tag{background:var(--red-soft);color:var(--red);border:1px solid rgba(248,81,73,.35)}
+  .env-item .e-name{font-weight:600}
+  .env-item .e-desc{font-size:11.5px;color:var(--text-dim);word-break:break-all}
+
+  /* ---------- 内置文档 ---------- */
+  .docs-wrap{display:flex;height:min(620px,72vh);min-height:320px}
+  .docs-nav{width:196px;flex:none;border-right:1px solid var(--border);overflow:auto;padding:8px}
+  .docs-nav button{display:block;width:100%;text-align:left;padding:8px 10px;border-radius:6px;font-size:12.5px;color:var(--text-dim)}
+  .docs-nav button:hover{background:rgba(255,255,255,.05);color:var(--text)}
+  .docs-nav button.on{background:var(--accent-soft);color:#cfe3ff}
+  .docs-view{flex:1;overflow:auto;padding:18px 22px;font-size:13px;line-height:1.85;color:var(--text-dim)}
+  .docs-view h1,.docs-view h2,.docs-view h3{color:var(--text);margin:18px 0 8px;line-height:1.4}
+  .docs-view h1{font-size:19px;margin-top:0}
+  .docs-view h2{font-size:16px;border-bottom:1px solid var(--border);padding-bottom:6px}
+  .docs-view h3{font-size:14px}
+  .docs-view code{font-family:var(--mono);font-size:11.5px;background:rgba(255,255,255,.06);padding:1px 5px;border-radius:4px;color:#cfe3ff}
+  .docs-view pre{background:#0a0d12;border:1px solid var(--border);border-radius:8px;padding:12px;overflow:auto;font-size:11.5px;line-height:1.7}
+  .docs-view pre code{background:none;padding:0;color:#9fb3c8}
+  .docs-view ul,.docs-view ol{padding-left:20px;margin:6px 0}
+  .docs-view a{color:var(--accent)}
+  .docs-view table{border-collapse:collapse;margin:8px 0;font-size:12px}
+  .docs-view th,.docs-view td{border:1px solid var(--border);padding:6px 9px;text-align:left}
+  .docs-view blockquote{border-left:3px solid var(--border-strong);margin:8px 0;padding:4px 12px;color:var(--text-faint)}
+  /* 使用边界 */
+  .legal{margin:0 26px 26px;padding:10px 14px;border-top:1px solid var(--border);font-size:11.5px;color:var(--text-faint);line-height:1.7}
+  .legal b{color:var(--amber);font-weight:600}
 </style>
 </head>
 <body>
@@ -323,6 +377,15 @@
     </div>
     <button class="btn sm" id="btn-ping">检测连接</button>
     <span class="status-pill"><span class="dot" id="conn-dot"></span><span id="conn-text">未检测</span></span>
+    <button class="btn sm" id="btn-ai-open" title="配置答题 AI 接口（未配置时 AI 作答不可用）">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;stroke:var(--accent)"><path d="M12 3v2M12 19v2M3 12h2M19 12h2"/><rect x="6" y="6" width="12" height="12" rx="3"/><path d="M9 12h6M12 9v6"/></svg>
+      AI 接入
+      <span class="dot" id="ai-dot" style="margin-left:2px"></span>
+    </button>
+    <button class="btn sm" id="btn-docs-open" title="查看内置文档与开发记忆">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;stroke:var(--accent)"><path d="M5 4h9l5 5v11H5Z"/><path d="M14 4v5h5M8 13h8M8 17h5"/></svg>
+      文档
+    </button>
     <button class="btn sm" id="btn-bank-open" title="打开本地题库管理">
       <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;stroke:var(--accent)"><path d="M4 5a2 2 0 0 1 2-2h9l5 5v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z"/><path d="M8 12h8M8 16h5"/></svg>
       题库
@@ -337,6 +400,12 @@
 
 <!-- 顶部总览 -->
 <div class="stats" id="stats"></div>
+
+<!-- AI 未配置提示 -->
+<div class="banner" id="ai-banner">
+  <span>尚未配置 AI 接口：章节测验只能使用本地题库与默认答案，AI 作答入口已置灰。</span>
+  <button class="btn sm primary" id="btn-ai-banner">去配置</button>
+</div>
 
 <!-- 智能诊断弹窗 -->
 <div class="diag-pop" id="diag-pop" role="dialog" aria-hidden="true" aria-label="智能诊断">
@@ -362,6 +431,118 @@
     <div class="engine-note">
       <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v4h1"/></svg>
       本地规则引擎：读取任务队列与学习日志进行分析，不发送数据到外部模型（模型接口已预留，可后续接入）。
+    </div>
+  </div>
+</div>
+
+<!-- AI 接入配置弹窗 -->
+<div class="modal-mask" id="ai-pop">
+  <div class="modal" role="dialog" aria-label="AI 接入配置">
+    <div class="modal-head">
+      <div class="modal-title">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg>
+        AI 接入配置
+      </div>
+      <div class="spacer" style="flex:1"></div>
+      <span class="guide" data-guide="AI 接入|1. 不配置也能刷课，但章节测验只能用本地题库与默认答案；|2. 填写接口地址、API Key 与模型 ID 后点“保存配置”；|3. 点“测试连接”会用真实接口发一条最小请求，确认 Key 与模型可用；|4. Key 只保存在本机用户目录，不会上传，也不会进入安装包；|5. 想换 Key 直接改输入框再次保存；留空表示沿用已保存的 Key。">操作指南</span>
+      <button class="btn sm ghost" id="btn-ai-close">关闭</button>
+    </div>
+    <div class="modal-body">
+      <div class="ai-state"><span class="dot" id="ai-state-dot"></span><span id="ai-state-text">正在读取配置…</span></div>
+      <div class="form-grid">
+        <div class="field full">
+          <label>接口地址（OpenAI 兼容）</label>
+          <input id="ai-base-url" spellcheck="false" placeholder="https://ark.cn-beijing.volces.com/api/v3">
+        </div>
+        <div class="field full">
+          <label>API Key</label>
+          <input id="ai-key" type="password" spellcheck="false" autocomplete="off" placeholder="填写你自己的 Key；留空表示沿用已保存的 Key">
+        </div>
+        <div class="field">
+          <label>模型 ID</label>
+          <input id="ai-model" spellcheck="false" placeholder="doubao-seed-2-0-mini-260428">
+        </div>
+        <div class="field">
+          <label>思考模式</label>
+          <select id="ai-thinking">
+            <option value="disabled">disabled（关闭，速度更快）</option>
+            <option value="enabled">enabled（开启）</option>
+            <option value="auto">auto（由模型决定）</option>
+            <option value="">留空（不传该参数）</option>
+          </select>
+        </div>
+      </div>
+      <div class="hint" id="ai-test-result" style="min-height:18px"></div>
+      <div class="tut">
+        <b>简易教程：火山方舟（豆包）</b>
+        <ol>
+          <li>打开火山方舟控制台 <code>https://console.volcengine.com/ark</code>，登录并开通“模型服务”。</li>
+          <li>进入“API Key 管理”，创建一个 API Key 并复制（形如 <code>ark-xxxxxxxx</code>）。</li>
+          <li>在“模型广场/在线推理”开通一个 doubao 模型，复制模型 ID（或推理接入点 ID）。</li>
+          <li>把 Key、模型 ID 填到上方，点“保存配置”，再点“测试连接”验证。</li>
+          <li>接口地址保持默认即可：<code>https://ark.cn-beijing.volces.com/api/v3</code>。</li>
+        </ol>
+        <div class="mini">
+          其他 OpenAI 兼容服务（如自建中转）也可用：把接口地址换成对方提供的 <code>.../v1</code> 地址，模型 ID 填对方要求的值即可。<br>
+          Key 仅保存在本机安装目录 <code id="ai-config-path">data/ai.properties</code>（默认 D 盘），不会上传、不会打进安装包；不配置时只使用本地题库与默认答案。<br>
+          费用提示：测试与 AI 作答会消耗 token，费用由你所使用的平台按量计费。
+        </div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" id="btn-ai-test">测试连接</button>
+      <button class="btn primary" id="btn-ai-save">保存配置</button>
+      <div class="spacer"></div>
+      <button class="btn danger-ghost" id="btn-ai-clear">清除配置</button>
+    </div>
+  </div>
+</div>
+
+<!-- 环境异常反馈弹窗 -->
+<div class="modal-mask" id="env-pop">
+  <div class="modal" style="width:min(760px,94vw)" role="dialog" aria-label="运行环境提示">
+    <div class="modal-head">
+      <div class="modal-title">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+        运行环境不满足要求
+      </div>
+      <div class="spacer" style="flex:1"></div>
+      <button class="btn sm ghost" id="btn-env-close">关闭</button>
+    </div>
+    <div class="modal-body">
+      <div class="hint" style="margin-top:0" id="env-summary"></div>
+      <div class="env-list" id="env-list"></div>
+      <div class="env-links">
+        <button class="btn primary" id="btn-env-issue">通过 GitHub 提交问题</button>
+        <button class="btn" id="btn-env-fork">Fork 并提交修复</button>
+        <button class="btn ghost" id="btn-env-copy">复制环境信息</button>
+      </div>
+      <div class="tut">
+        <b>两种处理方式</b>
+        <ol>
+          <li><b>通知开发者</b>：点“通过 GitHub 提交问题”，会自动带上本机环境信息创建 Issue，等待修复版本。</li>
+          <li><b>自行修复后提交</b>：在你自己的 Fork 中改好代码，向主仓库提交 Pull Request，说明修复的环境问题与验证结果。</li>
+        </ol>
+        <div class="mini">提示：安装包自带 Java 运行环境；如果提示 Java 版本异常，通常是自行用低版本 Java 启动了程序。</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 内置文档弹窗 -->
+<div class="modal-mask" id="docs-pop">
+  <div class="modal" role="dialog" aria-label="内置文档">
+    <div class="modal-head">
+      <div class="modal-title">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h9l5 5v11H5Z"/><path d="M14 4v5h5M8 13h8M8 17h5"/></svg>
+        内置文档 · 开发记忆
+      </div>
+      <div class="spacer" style="flex:1"></div>
+      <button class="btn sm ghost" id="btn-docs-close">关闭</button>
+    </div>
+    <div class="docs-wrap">
+      <div class="docs-nav" id="docs-nav"></div>
+      <div class="docs-view" id="docs-view"><div class="empty">正在加载文档…</div></div>
     </div>
   </div>
 </div>
@@ -474,6 +655,7 @@
           <span class="card-sub" id="log-count"></span>
         </div>
         <div class="spacer"></div>
+        <button class="btn sm" id="btn-answer-all" disabled title="请先在“AI 接入”中配置 API">AI 一键作答</button>
         <div class="chips">
           <button class="chip on" data-filter="all">全部</button>
           <button class="chip" data-filter="bad">只看异常</button>
@@ -497,6 +679,10 @@
   </section>
 </main>
 
+<footer class="legal">
+  <b>使用边界与免责声明：</b>本程序仅供个人学习与技术探讨使用，禁止用于商业用途、代刷服务或任何违反所在院校规定的行为。使用者应自行确认并遵守学校/机构规定与当地法律法规；因使用本程序产生的一切后果（包括但不限于账号处罚、成绩异常、纠纷等）由使用者自行承担，与作者无关。如需在组织或其他业务场景中使用，请先自行厘清授权、合规与责任边界；未经许可的使用行为与作者无关。
+</footer>
+
 <div id="tooltip"></div>
 <div id="toasts"></div>
 
@@ -519,6 +705,8 @@
     tasks: [],
     logs: [],
     health: null,
+    env: null,
+    aiConfig: null,
     diagnosing: false,
     outlineSig: "",
     answerData: new Map(),
@@ -533,6 +721,9 @@
   const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
   const nowStr = () => new Date().toLocaleTimeString("zh-CN", {hour12:false});
+
+  /* GitHub 仓库地址：用于环境问题反馈与 Fork/PR 指引 */
+  const GITHUB_REPO = "https://github.com/Dainoar/SuperAutoStudy";
 
   /* ---------------- 指南气泡 ---------------- */
   const tip = $("tooltip");
@@ -629,6 +820,334 @@
     dot.className = "dot " + (on ? "on" : "off");
     $("conn-text").textContent = text;
   }
+
+  /* ---------------- AI 接入配置 ---------------- */
+  function applyAiState(cfg){
+    state.aiConfig = cfg || null;
+    const configured = !!(cfg && cfg.configured);
+    $("ai-dot").className = "dot " + (configured ? "on" : "off");
+    $("ai-banner").classList.toggle("show", !configured);
+    const answerBtn = $("btn-answer-all");
+    answerBtn.disabled = !configured;
+    answerBtn.title = configured
+      ? "对日志中的账号执行一键作答（本地题库 → AI → 默认答案）"
+      : "请先在“AI 接入”中配置 API";
+    $("ai-state-dot").className = "dot " + (configured ? "on" : "off");
+    $("ai-state-text").textContent = configured
+      ? "已配置 · " + (cfg.keyMasked || "") + " · 模型 " + (cfg.model || "—")
+      : "未配置：答题只使用本地题库与默认答案";
+    if (cfg && cfg.configPath) $("ai-config-path").textContent = cfg.configPath;
+  }
+
+  async function loadAiConfig(silent){
+    try {
+      const r = await api("/chaoxing/dashboard/ai/config");
+      applyAiState(r.data || null);
+      return r.data;
+    } catch (e) {
+      applyAiState(null);
+      if (!silent) toast("读取 AI 配置失败：" + e.message, "err");
+      return null;
+    }
+  }
+
+  function fillAiForm(cfg){
+    cfg = cfg || {};
+    $("ai-base-url").value = cfg.baseUrl || "https://ark.cn-beijing.volces.com/api/v3";
+    $("ai-model").value = cfg.model || "";
+    $("ai-thinking").value = cfg.thinkingType == null ? "" : cfg.thinkingType;
+    $("ai-key").value = "";
+    $("ai-key").placeholder = cfg.hasKey
+      ? ("已保存 " + (cfg.keyMasked || "Key") + "，留空沿用")
+      : "填写你自己的 Key";
+    $("ai-test-result").textContent = "";
+    $("ai-test-result").style.color = "";
+  }
+
+  async function openAiPop(){
+    $("ai-pop").classList.add("open");
+    fillAiForm(state.aiConfig);
+    const cfg = await loadAiConfig(true);
+    if (cfg) fillAiForm(cfg);
+  }
+
+  async function saveAiConfig(){
+    const body = {
+      baseUrl: $("ai-base-url").value.trim(),
+      apiKey: $("ai-key").value.trim(),
+      model: $("ai-model").value.trim(),
+      thinkingType: $("ai-thinking").value
+    };
+    const btn = $("btn-ai-save");
+    btn.disabled = true;
+    const old = btn.textContent;
+    btn.innerHTML = '<span class="spin"></span> 保存中';
+    try {
+      const r = await api("/chaoxing/dashboard/ai/config", { method: "POST", body: JSON.stringify(body) });
+      applyAiState(r.data || null);
+      fillAiForm(r.data || null);
+      toast("AI 配置已保存", "ok");
+    } catch (e) {
+      toast("保存失败：" + e.message, "err");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = old;
+    }
+  }
+
+  async function testAiConnection(){
+    const btn = $("btn-ai-test");
+    const out = $("ai-test-result");
+    btn.disabled = true;
+    const old = btn.textContent;
+    btn.innerHTML = '<span class="spin"></span> 测试中';
+    out.style.color = "var(--text-faint)";
+    out.textContent = "正在请求模型，请稍候…";
+    try {
+      const r = await api("/chaoxing/dashboard/ai/test", { method: "POST" });
+      const t = r.data || {};
+      if (t.ok) {
+        out.style.color = "var(--green)";
+        out.textContent = "连接成功（" + (t.costMs || 0) + " ms）· 模型回复：" + (t.reply || "（空）");
+      } else {
+        out.style.color = "var(--red)";
+        out.textContent = t.message || "连接失败";
+      }
+    } catch (e) {
+      out.style.color = "var(--red)";
+      out.textContent = "连接测试失败：" + e.message;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = old;
+    }
+  }
+
+  async function clearAiConfig(){
+    if (!confirm("确定清除已保存的 AI 配置？清除后答题只使用本地题库与默认答案。")) return;
+    try {
+      const r = await api("/chaoxing/dashboard/ai/config", { method: "DELETE" });
+      applyAiState(r.data || null);
+      fillAiForm(r.data || null);
+      toast("已清除 AI 配置", "ok");
+    } catch (e) {
+      toast("清除失败：" + e.message, "err");
+    }
+  }
+
+  $("btn-ai-open").addEventListener("click", openAiPop);
+  $("btn-ai-close").addEventListener("click", () => $("ai-pop").classList.remove("open"));
+  $("btn-ai-banner").addEventListener("click", openAiPop);
+  $("ai-pop").addEventListener("click", (ev) => { if (ev.target.id === "ai-pop") $("ai-pop").classList.remove("open"); });
+  $("btn-ai-save").addEventListener("click", saveAiConfig);
+  $("btn-ai-test").addEventListener("click", testAiConnection);
+  $("btn-ai-clear").addEventListener("click", clearAiConfig);
+
+  /* 一键作答：需要先配置 AI，未配置时按钮置灰并可点提示去配置 */
+  $("btn-answer-all").addEventListener("click", async () => {
+    if (!state.aiConfig || !state.aiConfig.configured) return openAiPop();
+    const accounts = Array.from(new Set((state.logs || []).map(l => l.loginAccount).filter(Boolean)));
+    if (!accounts.length) return toast("暂无可作答的账号：先提交刷课任务并产生学习日志", "err");
+    if (!confirm("将对以下账号执行一键作答：\n" + accounts.join("\n") + "\n\n确定开始？")) return;
+    const btn = $("btn-answer-all");
+    btn.disabled = true;
+    const old = btn.textContent;
+    btn.innerHTML = '<span class="spin"></span> 作答中';
+    let ok = 0, fail = 0;
+    for (const a of accounts) {
+      try {
+        await api("/chaoxing/dashboard/answer/account?account=" + encodeURIComponent(a), { method: "POST" });
+        ok++;
+      } catch (e) {
+        fail++;
+        toast(a + " 作答失败：" + e.message, "err");
+      }
+    }
+    btn.disabled = !(state.aiConfig && state.aiConfig.configured);
+    btn.textContent = old;
+    toast("已启动作答：成功 " + ok + " 个账号" + (fail ? "，失败 " + fail : ""), fail ? "err" : "ok");
+    setTimeout(() => refreshAll(true), 1200);
+  });
+
+  /* ---------------- 运行环境自检 ---------------- */
+  async function loadEnv(){
+    try {
+      const r = await api("/chaoxing/dashboard/env");
+      state.env = r.data || null;
+    } catch (e) {
+      state.env = null;
+    }
+    return state.env;
+  }
+
+  function envText(){
+    const e = state.env || {};
+    const lines = [
+      "【环境信息】",
+      "程序版本：" + (e.appVersion || "unknown"),
+      "系统：" + (e.os || "unknown"),
+      "Java：" + (e.javaVersion || "unknown"),
+      "MySQL：" + (e.mysqlVersion || "未连接"),
+      "数据库地址：" + (e.dbUrl || "unknown"),
+      "AI 已配置：" + (e.aiConfigured ? "是" : "否"),
+      "配置文件：" + (e.configPath || ""),
+      "",
+      "【不满足项】"
+    ];
+    (e.failed || []).forEach(c => {
+      lines.push("- " + c.name + "（要求 " + c.required + "，实际 " + c.actual + "）：" + c.hint);
+    });
+    return lines.join("\n");
+  }
+
+  function envIssueUrl(){
+    const title = encodeURIComponent("[环境问题] " + ((state.env && state.env.os) || "运行环境") + " 无法正常使用");
+    const body = encodeURIComponent(envText() + "\n\n【复现步骤】\n1. \n2. \n\n【期望结果】\n");
+    return GITHUB_REPO + "/issues/new?title=" + title + "&body=" + body;
+  }
+
+  function openEnvPop(){
+    const e = state.env || {};
+    $("env-summary").textContent = "检测到 " + (e.failed ? e.failed.length : 0) + " 项环境不符合要求，程序可能无法正常使用。请选择下面任意一种方式处理：";
+    const list = $("env-list");
+    list.innerHTML = "";
+    (e.checks || []).forEach(c => {
+      const div = document.createElement("div");
+      div.className = "env-item " + (c.pass ? "ok" : "bad");
+      div.innerHTML = '<span class="tag">' + (c.pass ? "通过" : "异常") + '</span><div>' +
+        '<div class="e-name">' + esc(c.name) + ' · 要求 ' + esc(c.required) + '</div>' +
+        '<div class="e-desc">实际：' + esc(c.actual) + (c.pass ? "" : "；" + esc(c.hint)) + '</div></div>';
+      list.appendChild(div);
+    });
+    $("env-pop").classList.add("open");
+  }
+
+  $("btn-env-close").addEventListener("click", () => $("env-pop").classList.remove("open"));
+  $("env-pop").addEventListener("click", (ev) => { if (ev.target.id === "env-pop") $("env-pop").classList.remove("open"); });
+  $("btn-env-issue").addEventListener("click", () => window.open(envIssueUrl(), "_blank"));
+  $("btn-env-fork").addEventListener("click", () => {
+    window.open(GITHUB_REPO + "/fork", "_blank");
+    toast("已打开 Fork 页面：修复后请向主仓库提交 Pull Request", "ok");
+  });
+  $("btn-env-copy").addEventListener("click", async () => {
+    const text = envText();
+    try {
+      await navigator.clipboard.writeText(text);
+      toast("环境信息已复制", "ok");
+    } catch (e) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); toast("环境信息已复制", "ok"); }
+      catch (err) { toast("复制失败，请手动选择上方信息", "err"); }
+      ta.remove();
+    }
+  });
+
+  /* ---------------- 内置文档 ---------------- */
+  const DOCS = [
+    { key: "README", title: "总览与使用" },
+    { key: "ARCHITECTURE", title: "架构与流程" },
+    { key: "API", title: "接口清单" },
+    { key: "DATA_MODEL", title: "数据表结构" },
+    { key: "CONVENTIONS", title: "开发约定与坑位" },
+    { key: "INSTALL", title: "安装与部署" }
+  ];
+
+  function mdInline(text){
+    return esc(text)
+      .replace(/`([^`]+)`/g, "<code>$1</code>")
+      .replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>")
+      .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noreferrer">$1</a>');
+  }
+
+  function renderMarkdown(md){
+    const lines = String(md || "").replace(/\r\n/g, "\n").split("\n");
+    let html = "", code = [], inCode = false, listType = "";
+    const closeList = () => { if (listType) { html += "</" + listType + ">"; listType = ""; } };
+    for (const raw of lines) {
+      if (/^```/.test(raw)) {
+        if (inCode) {
+          html += "<pre><code>" + esc(code.join("\n")) + "</code></pre>";
+          code = []; inCode = false;
+        } else {
+          closeList(); inCode = true;
+        }
+        continue;
+      }
+      if (inCode) { code.push(raw); continue; }
+      const line = raw;
+      if (!line.trim()) { closeList(); continue; }
+      let m;
+      if ((m = /^(#{1,3})\s+(.*)$/.exec(line))) {
+        closeList();
+        const lv = m[1].length;
+        html += "<h" + lv + ">" + mdInline(m[2]) + "</h" + lv + ">";
+        continue;
+      }
+      if (/^>\s?/.test(line)) {
+        closeList();
+        html += "<blockquote>" + mdInline(line.replace(/^>\s?/, "")) + "</blockquote>";
+        continue;
+      }
+      if ((m = /^[-*]\s+(.*)$/.exec(line))) {
+        if (listType !== "ul") { closeList(); html += "<ul>"; listType = "ul"; }
+        html += "<li>" + mdInline(m[1]) + "</li>";
+        continue;
+      }
+      if ((m = /^\d+[.)]\s+(.*)$/.exec(line))) {
+        if (listType !== "ol") { closeList(); html += "<ol>"; listType = "ol"; }
+        html += "<li>" + mdInline(m[1]) + "</li>";
+        continue;
+      }
+      closeList();
+      html += "<p>" + mdInline(line) + "</p>";
+    }
+    closeList();
+    if (inCode) html += "<pre><code>" + esc(code.join("\n")) + "</code></pre>";
+    return html;
+  }
+
+  let currentDoc = "README";
+
+  async function openDoc(key){
+    currentDoc = key;
+    document.querySelectorAll("#docs-nav button").forEach(b =>
+      b.classList.toggle("on", b.getAttribute("data-doc") === key));
+    const view = $("docs-view");
+    view.innerHTML = '<div class="empty">正在加载文档…</div>';
+    try {
+      const res = await fetch("docs/" + key + ".md", { cache: "no-store" });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      view.innerHTML = renderMarkdown(await res.text());
+      view.scrollTop = 0;
+    } catch (e) {
+      view.innerHTML = '<div class="empty"><strong>文档加载失败</strong>' +
+        "若当前页面是用 file:// 直接打开的，浏览器会禁止读取本地文档；请通过 " +
+        '<code>http://localhost:3030/</code> 打开控制台，或直接查看仓库 <code>web/docs</code> 目录。<br><br>' +
+        esc(e.message) + "</div>";
+    }
+  }
+
+  function openDocs(){
+    const nav = $("docs-nav");
+    if (!nav.children.length) {
+      DOCS.forEach(d => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.textContent = d.title;
+        b.setAttribute("data-doc", d.key);
+        b.addEventListener("click", () => openDoc(d.key));
+        nav.appendChild(b);
+      });
+    }
+    $("docs-pop").classList.add("open");
+    openDoc(currentDoc);
+  }
+
+  $("btn-docs-open").addEventListener("click", openDocs);
+  $("btn-docs-close").addEventListener("click", () => $("docs-pop").classList.remove("open"));
+  $("docs-pop").addEventListener("click", (ev) => { if (ev.target.id === "docs-pop") $("docs-pop").classList.remove("open"); });
 
   /* ---------------- 渲染：任务 ---------------- */
   function fmtTime(v){
@@ -1582,6 +2101,7 @@
   /* ---------------- 智能诊断 ---------------- */
   const STEP_DEFS = [
     { key: "health", label: "连接后端服务" },
+    { key: "env", label: "检查运行环境（Java / MySQL / 配置目录）" },
     { key: "tasks", label: "检索任务队列" },
     { key: "logs", label: "检索学习日志" },
     { key: "analyze", label: "本地规则分析" },
@@ -1731,6 +2251,26 @@
     }
 
     try {
+      live("正在检查运行环境…", true);
+      stepState("env", "active");
+      await sleep(200);
+      const env = await loadEnv();
+      if (!env) {
+        stepState("env", "fail", "环境接口不可用");
+        logLine("环境自检接口不可用，跳过环境检查");
+      } else if (env.allPass) {
+        stepState("env", "done", "Java " + env.javaVersion + " · MySQL " + (env.mysqlVersion || "未知") + " · 全部通过");
+        logLine("环境自检通过：Java " + env.javaVersion + "，MySQL " + (env.mysqlVersion || "未知"));
+      } else {
+        stepState("env", "fail", "不满足 " + (env.failed || []).length + " 项 · " + (env.failed || []).map(f => f.name).join("、"));
+        logLine("环境自检未通过：" + (env.failed || []).map(f => f.name + "（" + f.actual + "）").join("；"));
+      }
+    } catch (e) {
+      stepState("env", "fail", e.message);
+      logLine("环境自检失败：" + e.message);
+    }
+
+    try {
       live("正在检索任务队列…", true);
       stepState("tasks", "active");
       await sleep(260);
@@ -1766,23 +2306,37 @@
     stepState("analyze", "active");
     await sleep(420);
     const result = analyze(tasks, logs);
-    stepState("analyze", "done", "发现 " + result.findings.length + " 条结论 · " + result.fixes.length + " 项可修复");
-    logLine("规则分析完成：结论 " + result.findings.length + " 条，可修复 " + result.fixes.length + " 项");
+    const envFindings = [];
+    if (state.env && !state.env.allPass) {
+      (state.env.failed || []).forEach(c => envFindings.push({
+        level: "error",
+        title: "环境检查未通过：" + c.name,
+        desc: "要求 " + c.required + "，实际 " + c.actual + "。" + c.hint
+      }));
+    }
+    const allFindings = envFindings.concat(result.findings);
+    stepState("analyze", "done", "发现 " + allFindings.length + " 条结论 · " + result.fixes.length + " 项可修复");
+    logLine("规则分析完成：结论 " + allFindings.length + " 条，可修复 " + result.fixes.length + " 项");
 
     live("正在生成完善方案…", true);
     stepState("report", "active");
     await sleep(320);
-    renderFindings(result.findings);
+    renderFindings(allFindings);
     pendingFixes = result.fixes;
     stepState("report", "done", result.fixes.length ? ("已生成 " + result.fixes.length + " 项修复动作") : "无需修复");
     logLine("完善方案生成完成");
 
+    const envBad = !!(state.env && !state.env.allPass);
     if (result.fixes.length) {
       $("btn-fix").disabled = false;
       $("btn-fix").textContent = "一键完善 (" + result.fixes.length + ")";
       live("诊断完成：发现 " + result.fixes.length + " 项可自动修复的问题，点击“一键完善”执行", false);
     } else {
       live("诊断完成：未发现需要自动修复的问题", false);
+    }
+    if (envBad) {
+      logLine("运行环境不满足要求，已弹出反馈窗口");
+      openEnvPop();
     }
     finishDiagnosis();
   }
@@ -1865,6 +2419,7 @@
   });
 
   renderPending();
+  loadAiConfig(true);
   refreshAll(true);
   state.timer = setInterval(() => {
     if (!document.hidden && !state.diagnosing) refreshAll(true);

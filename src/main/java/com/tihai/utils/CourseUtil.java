@@ -474,7 +474,8 @@ public class CourseUtil {
         OkHttpClient client = initSession(false, false);
         String url = String.format("https://mooc2-ans.chaoxing.com/mooc2-ans/mycourse/studentcourse?courseid=%s&clazzid=%s&cpi=%s&ut=s",
                 courseId, clazzId, cpi);
-        Request request = new Request.Builder().url(url).addHeader("Cookie", cookieList.toString()).build();
+        // 不再手动拼接 Cookie 头（List.toString() 为无效格式），改由 initSession 的 CookieJar 自动注入
+        Request request = new Request.Builder().url(url).build();
         Response response = client.newCall(request).execute();
         String respText = response.body().string();
         CoursePoint stringObjectMap = Decode.decodeCoursePoint(respText);

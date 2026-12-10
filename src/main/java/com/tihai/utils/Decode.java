@@ -309,8 +309,13 @@ public class Decode {
         } else {
             return new Pair<>(jobList, new JobInfo());
         }
-        // 构造 JSON 字符串，并解析
-        JSONObject jsonObj = new JSONObject("{" + temp + "}");
+        // 构造 JSON 字符串，并解析（mArg 内容异常时降级为空任务，避免中断整门课）
+        JSONObject jsonObj;
+        try {
+            jsonObj = new JSONObject("{" + temp + "}");
+        } catch (Exception e) {
+            return new Pair<>(jobList, new JobInfo());
+        }
         if (jsonObj != null) {
             JSONObject defaults = jsonObj.getJSONObject("defaults");
             jobInfo.setKtoken(defaults.optString("ktoken"));
@@ -456,7 +461,8 @@ public class Decode {
         for (Element divTag : quesDivs) {
             String qData = divTag.attr("data");
             // 题目标题（经过字体解码与换行替换）
-            String rawTitle = divTag.selectFirst("div.Zy_TItle").text();
+            Element rawTitleEl = divTag.selectFirst("div.Zy_TItle");
+            String rawTitle = rawTitleEl != null ? rawTitleEl.text() : "";
             String qTitle = replaceRtn(fd.decode(rawTitle));
             // 题目选项
             StringBuilder qOptionsSb = new StringBuilder();

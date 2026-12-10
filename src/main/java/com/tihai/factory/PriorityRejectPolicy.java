@@ -21,7 +21,10 @@ public class PriorityRejectPolicy implements RejectedExecutionHandler {
             if(task.getPriority()>=1){
                 task.decreasePriority(1); // 优先级降级
             }
-            executor.execute(task);   // 重新入队
+            // 直接放回队列，避免 executor.execute 再次触发本策略导致无限递归/栈溢出
+            if (!executor.getQueue().offer(task)) {
+                System.err.println("任务被拒绝且队列已满，已丢弃: taskId=" + task.getTaskId());
+            }
         }
     }
 }

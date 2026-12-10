@@ -103,7 +103,6 @@ public class SuperStarLoginServiceImpl extends ServiceImpl<SuperStarUserMapper, 
         try (Response response = client.newCall(request).execute()) {
             String body = response.body().string();
             Map<String, Object> result = JsonParser.parse(body); // 解析 JSON 响应
-            Map<String, Object> ret = new HashMap<>();
 
             if (result != null && Boolean.TRUE.equals(result.get("status"))) {
                 List<Cookie> cookies = cookieJar.loadForRequest(HttpUrl.parse(url));
@@ -125,11 +124,10 @@ public class SuperStarLoginServiceImpl extends ServiceImpl<SuperStarUserMapper, 
 
 
             } else {
-                startLog.setRemark(result.get("msg2") != null ? result.get("msg2").toString() : GlobalConstant.LOGIN_FAIL);
+                startLog.setRemark(result != null && result.get("msg2") != null ? result.get("msg2").toString() : GlobalConstant.LOGIN_FAIL);
             }
 
         } catch (IOException e) {
-            Map<String, Object> ret = new HashMap<>();
             startLog.setRemark(GlobalConstant.LOGIN_FAIL + e.getMessage());
         }
         superStarLogService.saveLog(startLog);

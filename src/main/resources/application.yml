@@ -2,6 +2,10 @@
 server:
   port: 3030
 
+app:
+  # 安装包与程序自检使用的版本号，随发版更新
+  version: 1.0.0
+
 spring:
 
   profiles:

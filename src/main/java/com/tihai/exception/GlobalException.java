@@ -35,7 +35,8 @@ public class GlobalException {
     private Map<String, String> buildErrorDetails(BindingResult bindingResult) {
         Map<String, String> errors = new LinkedHashMap<>();
         bindingResult.getAllErrors().forEach(error -> {
-            String fieldName = ((FieldError) error).getField();
+            // 可能是 FieldError 也可能是 ObjectError(GlobalError)，先判断类型避免强转崩溃
+            String fieldName = error instanceof FieldError ? ((FieldError) error).getField() : error.getObjectName();
             String errorMessage = error.getDefaultMessage();
             errors.put(fieldName, errorMessage);
         });
@@ -83,7 +84,7 @@ public class GlobalException {
 
     @ExceptionHandler(Exception.class) //捕获所有异常
     public R ex(Exception ex) {
-        ex.printStackTrace();
-        return R.error(404, BizCodeEnum.SYSTEM_ERROR.getMsg(), null);
+        log.error("系统异常", ex);
+        return R.error(BizCodeEnum.SYSTEM_ERROR.getCode(), BizCodeEnum.SYSTEM_ERROR.getMsg(), null);
     }
 }

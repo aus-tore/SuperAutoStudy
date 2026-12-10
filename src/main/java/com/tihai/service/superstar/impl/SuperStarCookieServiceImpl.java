@@ -27,7 +27,7 @@ public class SuperStarCookieServiceImpl extends ServiceImpl<SuperStarCookieMappe
         wrapper.eq(WkUser::getAccount, loginAccount);
         wrapper.select(WkUser::getCookies);
         WkUser wkUser = this.getOne(wrapper);
-        return wkUser.getCookies();
+        return wkUser == null ? null : wkUser.getCookies();
     }
 
     /**

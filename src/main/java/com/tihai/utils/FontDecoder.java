@@ -69,12 +69,14 @@ public class FontDecoder {
     private static final FontHashDAO fonthashDao;
 
     static {
+        FontHashDAO dao = null;
         try {
-
-            fonthashDao = new FontHashDAO(FONT_MAP_TABLE_FILE_PATH);
-        } catch (IOException e) {
-            throw new ExceptionInInitializerError(e);
+            dao = new FontHashDAO(FONT_MAP_TABLE_FILE_PATH);
+        } catch (Exception e) {
+            // 缺少 font_map_table.json 等资源时降级为 null，避免整个应用因静态初始化失败而崩溃
+            System.err.println("字体映射表加载失败，将按原文处理: " + e.getMessage());
         }
+        fonthashDao = dao;
     }
 
     /** ttf 字形曲线转 MD5 hash */
@@ -150,7 +152,7 @@ public class FontDecoder {
             String key = String.format("uni%04X", (int) c);
             String hash = dstMap.get(key);
             if (hash != null) {
-                String uni = fonthashDao.findChar(hash);
+                String uni = fonthashDao == null ? null : fonthashDao.findChar(hash);
                 if (uni != null) {
                     int code = Integer.parseInt(uni.substring(3), 16);
                     ori.append((char) code);
@@ -189,7 +191,7 @@ public class FontDecoder {
     public static String readHtmlFile(String htmlFilePath) {
         StringBuilder contentBuilder = new StringBuilder();
 
-        try (BufferedReader br = new BufferedReader(new FileReader(htmlFilePath))) {
+        try (BufferedReader br = new BufferedReader(new InputStreamReader(new FileInputStream(htmlFilePath), java.nio.charset.StandardCharsets.UTF_8))) {
             String currentLine;
 
             while ((currentLine = br.readLine()) != null) {

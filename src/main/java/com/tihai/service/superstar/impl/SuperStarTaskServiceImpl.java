@@ -227,8 +227,15 @@ public class SuperStarTaskServiceImpl extends ServiceImpl<SuperStarMapper, Super
                 if (batch.size() >= 100 || (log == null && !batch.isEmpty())) {
                     List<SuperStarLog> toSave = new ArrayList<>(logMap.values());
 
-                    if (log != null) {
-                        log.setMachineNum(serverInfoUtil.getCurrentServerInstance());
+                    // 为该批次所有日志统一补上机器号，而不是只补最后一条
+                    try {
+                        String machineNum = serverInfoUtil.getCurrentServerInstance();
+                        for (SuperStarLog entry : toSave) {
+                            entry.setMachineNum(machineNum);
+                        }
+                    } catch (NacosException e) {
+                        // 获取机器号失败不应杀死日志线程，继续保存
+                        System.err.println("获取机器号失败: " + e.getMessage());
                     }
                     superStarLogService.saveOrUpdateBatch(toSave);
                     logMap.clear();
@@ -237,8 +244,9 @@ public class SuperStarTaskServiceImpl extends ServiceImpl<SuperStarMapper, Super
                 }
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
-            } catch (NacosException e) {
-                throw new RuntimeException(e);
+            } catch (Exception e) {
+                // 任何异常都不能终止日志批保存线程
+                System.err.println("日志批量保存异常: " + e.getMessage());
             }
         }
     }
@@ -325,9 +333,15 @@ public class SuperStarTaskServiceImpl extends ServiceImpl<SuperStarMapper, Super
             try {
                 task.setMachineNum(serverInfoUtil.getCurrentServerInstance());
             } catch (NacosException e) {
-                throw new RuntimeException(e);
+                // 获取机器号失败不应阻断其余任务入队
+                log.warn("获取机器号失败, taskId={}", task.getId(), e);
             }
             boolean isUpdated = this.updateById(task);
+            if (!isUpdated) {
+                // 状态更新失败（可能被其他线程并发改过），跳过入队，避免重复执行
+                log.warn("任务状态更新失败，跳过入队, taskId={}", task.getId());
+                return;
+            }
             Runnable taskWrapper = new PriorityTaskWrapper(() -> {
                 runningTaskRegistry.start(task.getLoginAccount(), task.getCourseName());
                 try {
@@ -470,7 +484,7 @@ public class SuperStarTaskServiceImpl extends ServiceImpl<SuperStarMapper, Super
             throw pe;
         } catch (Exception e) {
             log.setStatus(WkTaskStatusEnum.ABNORMAL.getCode());
-            log.setErrorMessage("系统异常");
+            log.setErrorMessage("系统异常: " + e.getClass().getSimpleName() + ": " + e.getMessage());
             logQueue.offer(log);
             updateTaskStatus(task, WkTaskStatusEnum.ABNORMAL.getCode());
         }
@@ -486,6 +500,12 @@ public class SuperStarTaskServiceImpl extends ServiceImpl<SuperStarMapper, Super
 
         int pointIndex = log.getCurrentChapterIndex() != null ? log.getCurrentChapterIndex() : 0;
 
+        if (pointList == null || pointList.isEmpty() || pointList.get(0).getPoints() == null) {
+            log.setStatus(WkTaskStatusEnum.ABNORMAL.getCode());
+            log.setErrorMessage("未获取到任务点列表");
+            logQueue.offer(log);
+            return;
+        }
         List<ChapterPoint> chapterPointList = pointList.get(0).getPoints();
 
         // 新一轮执行先清空上一次的任务点校验结论
@@ -522,7 +542,7 @@ public class SuperStarTaskServiceImpl extends ServiceImpl<SuperStarMapper, Super
                 throw pe;
             } catch (Exception e) {
                 log.setStatus(WkTaskStatusEnum.ABNORMAL.getCode());
-                log.setErrorMessage("章节处理异常");
+                log.setErrorMessage("章节处理异常: " + e.getClass().getSimpleName() + ": " + e.getMessage());
                 logQueue.offer(log);
                 break;
             }
