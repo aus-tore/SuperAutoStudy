@@ -15,18 +15,22 @@ import com.tihai.dubbo.pojo.course.Course;
 import com.tihai.enums.BizCodeEnum;
 import com.tihai.enums.WkTaskStatusEnum;
 import com.tihai.exception.BusinessException;
+import com.tihai.exception.TaskPausedException;
 import com.tihai.factory.CustomThreadFactory;
 import com.tihai.factory.PriorityRejectPolicy;
 import com.tihai.manager.RollBackManager;
+import com.tihai.manager.RunningTaskRegistry;
 import com.tihai.mapper.SuperStarMapper;
 import com.tihai.properties.StudyProperties;
 import com.tihai.properties.ThreadPoolProperties;
 import com.tihai.queue.PriorityTaskWrapper;
 import com.tihai.service.superstar.SuperStarLogService;
+import com.tihai.service.superstar.QuestionAnswerService;
 import com.tihai.service.superstar.SuperStarLoginService;
 import com.tihai.service.superstar.SuperStarTaskService;
 import com.tihai.service.superstar.SuperStarUserService;
 import com.tihai.utils.CourseUtil;
+import com.tihai.utils.Decode;
 import com.tihai.utils.ServerInfoUtil;
 import lombok.extern.slf4j.Slf4j;
 import ma.glasnost.orika.MapperFacade;
@@ -75,6 +79,9 @@ public class SuperStarTaskServiceImpl extends ServiceImpl<SuperStarMapper, Super
     private RollBackManager rb;
 
     @Autowired
+    private RunningTaskRegistry runningTaskRegistry;
+
+    @Autowired
     private ServerInfoUtil serverInfoUtil;
 
     @Autowired
@@ -82,6 +89,9 @@ public class SuperStarTaskServiceImpl extends ServiceImpl<SuperStarMapper, Super
 
     @Autowired
     private StudyProperties studyProperties;
+
+    @Autowired
+    private QuestionAnswerService questionAnswerService;
 
 
     private volatile boolean isShuttingDown = false;
@@ -194,6 +204,14 @@ public class SuperStarTaskServiceImpl extends ServiceImpl<SuperStarMapper, Super
     public void init() {
         // 启动一个单独的线程来处理日志的批量保存
         new Thread(this::batchSaveLogs).start();
+        // 重启后线程池里的队列任务与执行中的线程都已丢失，把残留的“队列中/进行中”重置为待处理，避免任务永远卡住
+        try {
+            this.update(new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<SuperStarTask>()
+                    .in(SuperStarTask::getStatus, WkTaskStatusEnum.QUEUE.getCode(), WkTaskStatusEnum.PROCESSING.getCode())
+                    .set(SuperStarTask::getStatus, WkTaskStatusEnum.PENDING.getCode()));
+        } catch (Exception e) {
+            log.error("重置排队任务状态失败", e);
+        }
     }
 
     private void batchSaveLogs() {
@@ -311,8 +329,12 @@ public class SuperStarTaskServiceImpl extends ServiceImpl<SuperStarMapper, Super
             }
             boolean isUpdated = this.updateById(task);
             Runnable taskWrapper = new PriorityTaskWrapper(() -> {
+                runningTaskRegistry.start(task.getLoginAccount(), task.getCourseName());
                 try {
                     executeCourseTask(task);
+                } catch (TaskPausedException pe) {
+                    // 用户手动暂停：置为暂停状态，不再重试，让出线程池给其他待办课程
+                    markPaused(task);
                 } catch (Exception e) {
                     if (task.getRetryCount() == RetryConstant.DEFAULT_RETRY_COUNT) {
                         task.setStatus(WkTaskStatusEnum.ABNORMAL.getCode());
@@ -321,11 +343,43 @@ public class SuperStarTaskServiceImpl extends ServiceImpl<SuperStarMapper, Super
                         task.setStatus(WkTaskStatusEnum.PENDING.getCode());
                     }
                     this.updateById(task);
+                } finally {
+                    runningTaskRegistry.end(task.getLoginAccount(), task.getCourseName());
+                    runningTaskRegistry.clearPause(task.getLoginAccount(), task.getCourseName());
                 }
             }, task.getPriority(), task.getId());
 
             taskExecutor.execute(taskWrapper);
         });
+    }
+
+    /**
+     * 同步任务状态到数据库（任务列表与学习日志共用同一份状态）
+     */
+    private void updateTaskStatus(SuperStarTask task, int status) {
+        task.setStatus(status);
+        try {
+            this.update(new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<SuperStarTask>()
+                    .eq(SuperStarTask::getId, task.getId())
+                    .set(SuperStarTask::getStatus, status));
+        } catch (Exception e) {
+            log.error("更新任务状态失败: {} -> {}", task.getId(), status, e);
+        }
+    }
+
+    /**
+     * 标记任务为暂停状态（单独包一层便于排查更新失败）
+     */
+    private void markPaused(SuperStarTask task) {
+        task.setStatus(WkTaskStatusEnum.PAUSED.getCode());
+        try {
+            boolean ok = this.update(new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<SuperStarTask>()
+                    .eq(SuperStarTask::getId, task.getId())
+                    .set(SuperStarTask::getStatus, WkTaskStatusEnum.PAUSED.getCode()));
+            log.info("课程已暂停: {} / {} -> {}", task.getLoginAccount(), task.getCourseName(), ok);
+        } catch (Exception e) {
+            log.error("更新暂停状态失败: {}", task.getId(), e);
+        }
     }
 
     /**
@@ -362,6 +416,9 @@ public class SuperStarTaskServiceImpl extends ServiceImpl<SuperStarMapper, Super
             return;
         }
 
+        // 任务真正开始执行时同步状态，任务列表与学习日志才能同时显示“进行中”
+        updateTaskStatus(task, WkTaskStatusEnum.PROCESSING.getCode());
+
         try {
             Course readyCourse = new Course();
             courseUtil.setAccount(task.getLoginAccount());
@@ -392,6 +449,7 @@ public class SuperStarTaskServiceImpl extends ServiceImpl<SuperStarMapper, Super
                 log.setStatus(WkTaskStatusEnum.ABNORMAL.getCode());
                 log.setErrorMessage(GlobalConstant.COURSE_INFO_GET_FAIL);
                 logQueue.offer(log);
+                updateTaskStatus(task, WkTaskStatusEnum.ABNORMAL.getCode());
                 return;
             }
 
@@ -399,10 +457,22 @@ public class SuperStarTaskServiceImpl extends ServiceImpl<SuperStarMapper, Super
                     readyCourse.getCourseId(), readyCourse.getClazzId(), readyCourse.getCpi());
 
             processCoursePoints(task, log, readyCourse, pointList);
+            // 课程跑完后按最终日志状态收口任务状态：通过校验=已完成，否则=异常
+            boolean finished = log.getStatus() != null
+                    && log.getStatus() == WkTaskStatusEnum.FINISHED.getCode();
+            updateTaskStatus(task, finished
+                    ? WkTaskStatusEnum.FINISHED.getCode() : WkTaskStatusEnum.ABNORMAL.getCode());
+        } catch (TaskPausedException pe) {
+            log.setStatus(WkTaskStatusEnum.PAUSED.getCode());
+            log.setErrorMessage("课程已暂停，可在任务列表点“重启”继续");
+            log.setEndTime(LocalDateTime.now());
+            logQueue.offer(log);
+            throw pe;
         } catch (Exception e) {
             log.setStatus(WkTaskStatusEnum.ABNORMAL.getCode());
             log.setErrorMessage("系统异常");
             logQueue.offer(log);
+            updateTaskStatus(task, WkTaskStatusEnum.ABNORMAL.getCode());
         }
     }
 
@@ -418,71 +488,24 @@ public class SuperStarTaskServiceImpl extends ServiceImpl<SuperStarMapper, Super
 
         List<ChapterPoint> chapterPointList = pointList.get(0).getPoints();
 
+        // 新一轮执行先清空上一次的任务点校验结论
+        log.setVerifyStatus(null);
+        log.setVerifyMessage(null);
+
 
         while (pointIndex < chapterPointList.size()) {
 
             try {
+                checkPaused(log);
                 log.setCurrentChapterIndex(pointIndex);
                 ChapterPoint chapterPoint = chapterPointList.get(pointIndex);
-                Pair<List<Job>, List<JobInfo>> result = courseUtil.getJobList(
-                        readyCourse.getClazzId().toString(),
-                        readyCourse.getCourseId(),
-                        readyCourse.getCpi(),
-                        chapterPoint.getId());
 
-                List<Job> jobs = result.getFirst();
-                List<JobInfo> jobInfo = result.getSecond();
-
-                if (jobs.isEmpty()) {
-                    pointIndex++;
-                    continue;
-                }
-
-                if (jobs.stream().findFirst().map(job -> job instanceof Map && Boolean.TRUE.equals(((Map<?, ?>) job).get("notOpen"))).orElse(false)) {
+                if (processChapter(log, readyCourse, chapterPoint) < 0) {
                     pointIndex--;
                     rb.addTimes(chapterPoint.getId());
                     continue;
                 }
 
-                for (Job job : jobs) {
-                    try {
-
-                        switch (job.getType()) {
-
-                            case JobTypeConstant.VIDEO:
-                                boolean isAudio = false;
-                                try {
-                                    courseUtil.studyVideo(readyCourse, job, jobInfo.get(0), studyProperties.getSpeed(), "Video", log);
-                                } catch (Exception e) {
-                                    isAudio = true;
-                                }
-                                if (isAudio) {
-                                    try {
-                                        courseUtil.studyVideo(readyCourse, job, jobInfo.get(0), studyProperties.getSpeed(), "Audio", log);
-                                    } catch (Exception e) {
-                                        log.setErrorMessage("异常任务 -> 章节: " + job.getId() + "，已跳过");
-                                    }
-                                }
-                                break;
-                            case JobTypeConstant.DOCUMENT:
-                                courseUtil.studyDocument(readyCourse, job);
-                                break;
-                            case JobTypeConstant.READ:
-                                courseUtil.studyRead(readyCourse, job, jobInfo.get(0), log);
-                                break;
-                            case JobTypeConstant.QUESTION:
-                                courseUtil.studyWork(readyCourse, job, jobInfo.get(0), log);
-                            default:
-                                break;
-
-                        }
-
-                    } catch (Exception e) {
-                        log.setEndTime(LocalDateTime.now());
-                        log.setStatus(WkTaskStatusEnum.ABNORMAL.getCode());
-                        log.setErrorMessage("任务异常，任务ID=" + job.getTitle());
-                    }
-                }
                 pointIndex++;
 
                 int totalChapters = chapterPointList.size();
@@ -491,8 +514,12 @@ public class SuperStarTaskServiceImpl extends ServiceImpl<SuperStarMapper, Super
                 log.setEndTime(LocalDateTime.now());
                 log.setCurrentProgress(BigDecimal.valueOf(currentPercentage));
                 logQueue.offer(log);
+                // 进入下一个任务点前随机等待 3~6 秒
+                sleepTaskGap();
 
 
+            } catch (TaskPausedException pe) {
+                throw pe;
             } catch (Exception e) {
                 log.setStatus(WkTaskStatusEnum.ABNORMAL.getCode());
                 log.setErrorMessage("章节处理异常");
@@ -501,13 +528,266 @@ public class SuperStarTaskServiceImpl extends ServiceImpl<SuperStarMapper, Super
             }
         }
 
-        if (pointIndex >= pointList.size()) {
+        if (pointIndex >= chapterPointList.size()) {
+            // 进度到 100% 后校验真实任务点，未拿满则补刷缺失小节
+            verifyTaskPoints(log, readyCourse, chapterPointList);
+
+            // 收尾：把本课程仍未提交的章节测验统一作答提交
+            questionAnswerService.answerPending(task.getLoginAccount(),
+                    task.getCourseName() != null ? task.getCourseName() : readyCourse.getTitle());
+
+            boolean passed = "通过".equals(log.getVerifyStatus());
             log.setEndTime(LocalDateTime.now());
             log.setCurrentChapterIndex(pointIndex - 1);
             log.setCurrentProgress(BigDecimal.valueOf(100));
-            log.setStatus(WkTaskStatusEnum.FINISHED.getCode());
+            log.setStatus(passed ? WkTaskStatusEnum.FINISHED.getCode() : WkTaskStatusEnum.ABNORMAL.getCode());
+            if (!passed && (log.getErrorMessage() == null || log.getErrorMessage().isEmpty())) {
+                log.setErrorMessage(log.getVerifyMessage());
+            }
 
             logQueue.offer(log);
+        }
+    }
+
+    /**
+     * 处理单个小节下的全部任务点
+     *
+     * @return -1 章节未解锁，0 无任务点，1 已处理
+     */
+    private int processChapter(SuperStarLog log, Course readyCourse, ChapterPoint chapterPoint) throws Exception {
+        Pair<List<Job>, List<JobInfo>> result = courseUtil.getJobList(
+                readyCourse.getClazzId().toString(),
+                readyCourse.getCourseId(),
+                readyCourse.getCpi(),
+                chapterPoint.getId());
+
+        List<Job> jobs = result.getFirst();
+        List<JobInfo> jobInfo = result.getSecond();
+
+        if (jobs.isEmpty()) {
+            return 0;
+        }
+
+        if (jobs.stream().findFirst().map(job -> job instanceof Map && Boolean.TRUE.equals(((Map<?, ?>) job).get("notOpen"))).orElse(false)) {
+            return -1;
+        }
+
+        for (Job job : jobs) {
+            checkPaused(log);
+            try {
+
+                switch (job.getType()) {
+
+                    case JobTypeConstant.VIDEO:
+                        boolean isAudio = false;
+                        try {
+                            courseUtil.studyVideo(readyCourse, job, jobInfo.get(0), studyProperties.getSpeed(), "Video", log);
+                        } catch (Exception e) {
+                            isAudio = true;
+                        }
+                        if (isAudio) {
+                            try {
+                                courseUtil.studyVideo(readyCourse, job, jobInfo.get(0), studyProperties.getSpeed(), "Audio", log);
+                            } catch (Exception e) {
+                                log.setErrorMessage("异常任务 -> 章节: " + job.getId() + "，已跳过");
+                            }
+                        }
+                        break;
+                    case JobTypeConstant.DOCUMENT:
+                        courseUtil.studyDocument(readyCourse, job);
+                        break;
+                    case JobTypeConstant.READ:
+                        courseUtil.studyRead(readyCourse, job, jobInfo.get(0), log);
+                        break;
+                    case JobTypeConstant.QUESTION:
+                        courseUtil.studyWork(readyCourse, job, jobInfo.get(0), log);
+                    default:
+                        break;
+
+                }
+
+            } catch (TaskPausedException pe) {
+                throw pe;
+            } catch (Exception e) {
+                log.setEndTime(LocalDateTime.now());
+                log.setStatus(WkTaskStatusEnum.ABNORMAL.getCode());
+                String jobLabel = job.getName() != null ? job.getName()
+                        : (job.getTitle() != null ? job.getTitle() : String.valueOf(job.getJobId()));
+                String reason = "任务异常[" + job.getType() + "] " + jobLabel + " -> "
+                        + e.getClass().getSimpleName() + ": " + e.getMessage();
+                log.setErrorMessage(reason.length() > 240 ? reason.substring(0, 240) : reason);
+                System.out.println(reason);
+                e.printStackTrace();
+            }
+            // 进入下一个任务点前随机等待 3~6 秒
+            sleepTaskGap();
+        }
+        return 1;
+    }
+
+    /**
+     * 用户点击“暂停”后在下一个任务点前退出，让出线程池给其他待办课程
+     */
+    private void checkPaused(SuperStarLog log) {
+        if (log != null && runningTaskRegistry.isPaused(log.getLoginAccount(), log.getCourseName())) {
+            throw new TaskPausedException("课程已暂停: " + log.getCourseName());
+        }
+    }
+
+    /**
+     * 任务点之间的随机间隔 3~6 秒，避免请求过于密集
+     */
+    private void sleepTaskGap() {
+        try {
+            Thread.sleep(ThreadLocalRandom.current().nextLong(3000, 6000));
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    /**
+     * 任务点校验：读取课程页“已完成任务点 x/y”，未拿满时补刷缺失小节，最多校验两轮
+     */
+    private void verifyTaskPoints(SuperStarLog log, Course readyCourse, List<ChapterPoint> chapterPointList) {
+        for (int round = 1; round <= 2; round++) {
+            String html;
+            int[] progress;
+            try {
+                html = courseUtil.getCourseChapterHtml(readyCourse.getCourseId(),
+                        String.valueOf(readyCourse.getClazzId()), readyCourse.getCpi());
+                progress = Decode.decodeCourseProgress(html);
+            } catch (Exception e) {
+                setVerify(log, "校验失败", "任务点读取失败: " + e.getMessage());
+                logQueue.offer(log);
+                return;
+            }
+            if (progress == null) {
+                setVerify(log, "未知", "未能读取任务点进度，可能是登录态失效");
+                logQueue.offer(log);
+                return;
+            }
+
+            int finished = progress[0];
+            int total = progress[1];
+            if (total <= 0) {
+                setVerify(log, "通过", "该课程没有任务点");
+                logQueue.offer(log);
+                return;
+            }
+            if (finished >= total) {
+                setVerify(log, "通过", "已完成任务点 " + finished + "/" + total);
+                logQueue.offer(log);
+                return;
+            }
+
+            List<Integer> missing = missingSections(html, chapterPointList);
+            if (missing.isEmpty() || round == 2) {
+                String detail = missing.isEmpty()
+                        ? "已完成任务点 " + finished + "/" + total + "，未能定位缺失小节"
+                        : "补刷后仍缺 " + (total - finished) + " 个任务点（" + finished + "/" + total + "）";
+                setVerify(log, "未通过", detail);
+                logQueue.offer(log);
+                return;
+            }
+
+            setVerify(log, "补刷中", "已完成任务点 " + finished + "/" + total + "，补刷 " + missing.size() + " 个小节");
+            logQueue.offer(log);
+
+            for (Integer idx : missing) {
+                if (idx == null || idx < 0 || idx >= chapterPointList.size()) {
+                    continue;
+                }
+                try {
+                    checkPaused(log);
+                    log.setCurrentChapterIndex(idx);
+                    processChapter(log, readyCourse, chapterPointList.get(idx));
+                } catch (TaskPausedException pe) {
+                    throw pe;
+                } catch (Exception e) {
+                    log.setErrorMessage("补刷小节异常: " + e.getMessage());
+                }
+            }
+        }
+    }
+
+    private void setVerify(SuperStarLog log, String status, String message) {
+        log.setVerifyStatus(status);
+        log.setVerifyMessage(message.length() > 240 ? message.substring(0, 240) : message);
+    }
+
+    /**
+     * 从课程大纲中找出任务点未完成的小节（返回章节序号，与章节列表顺序一致）
+     */
+    @SuppressWarnings("unchecked")
+    private List<Integer> missingSections(String html, List<ChapterPoint> chapterPointList) {
+        List<Integer> missing = new ArrayList<>();
+        Map<String, Object> outline = Decode.decodeCourseOutline(html);
+        Object chaptersObj = outline.get("chapters");
+        if (!(chaptersObj instanceof List)) {
+            return missing;
+        }
+        int flat = 0;
+        for (Object chObj : (List<Object>) chaptersObj) {
+            if (!(chObj instanceof Map)) {
+                continue;
+            }
+            Object sectionsObj = ((Map<String, Object>) chObj).get("sections");
+            if (!(sectionsObj instanceof List)) {
+                continue;
+            }
+            for (Object sObj : (List<Object>) sectionsObj) {
+                int current = flat++;
+                if (!(sObj instanceof Map)) {
+                    continue;
+                }
+                Map<String, Object> section = (Map<String, Object>) sObj;
+                int sTotal = toInt(section.get("total"));
+                int sFinished = toInt(section.get("finished"));
+                boolean locked = Boolean.TRUE.equals(section.get("locked"));
+                if (locked || sTotal <= 0 || sFinished >= sTotal) {
+                    continue;
+                }
+                String title = String.valueOf(section.get("title"));
+                int idx = current < chapterPointList.size()
+                        && titleMatched(chapterPointList.get(current).getTitle(), title)
+                        ? current : indexOfTitle(chapterPointList, title);
+                if (idx >= 0 && !missing.contains(idx)) {
+                    missing.add(idx);
+                }
+            }
+        }
+        return missing;
+    }
+
+    private int indexOfTitle(List<ChapterPoint> chapterPointList, String title) {
+        for (int i = 0; i < chapterPointList.size(); i++) {
+            if (titleMatched(chapterPointList.get(i).getTitle(), title)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private boolean titleMatched(String pointTitle, String sectionTitle) {
+        if (pointTitle == null || sectionTitle == null) {
+            return false;
+        }
+        String a = pointTitle.replaceAll("\\s+", "");
+        String b = sectionTitle.replaceAll("\\s+", "");
+        if (a.isEmpty() || b.isEmpty()) {
+            return false;
+        }
+        return a.equals(b) || a.contains(b) || b.contains(a);
+    }
+
+    private int toInt(Object value) {
+        if (value == null) {
+            return 0;
+        }
+        try {
+            return Integer.parseInt(String.valueOf(value).trim());
+        } catch (NumberFormatException e) {
+            return 0;
         }
     }
 }

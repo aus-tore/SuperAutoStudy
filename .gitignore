@@ -2,3 +2,8 @@ src/main/resources/application-dev.yml
 src/main/resources/application-prod.yml
 src/main/resources/super-star.yml
 src/main/resources/bootstrap.yml
+target/
+logs_app.err
+logs_app.out
+req.json
+*.log

@@ -172,12 +172,17 @@ public class FontDecoder {
     public FontDecoder(String html) throws IOException {
         Document doc = Jsoup.parse(html);
         Element style = doc.getElementById("cxSecretStyle");
+        // 部分测验页面没有字体混淆样式（如纯文本作业、作业型页面），此时按原文处理
+        if (style == null) {
+            this.fontMap = java.util.Collections.emptyMap();
+            return;
+        }
         Pattern p = Pattern.compile("base64,([\\w\\W]+?)'");
         Matcher m = p.matcher(style.html());
         if (m.find()) {
             this.fontMap = font2map("data:application/font-ttf;charset=utf-8;base64," + m.group(1));
         } else {
-            throw new IllegalArgumentException("未找到字体 Base64 数据");
+            this.fontMap = java.util.Collections.emptyMap();
         }
     }
 

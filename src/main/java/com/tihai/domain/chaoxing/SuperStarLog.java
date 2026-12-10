@@ -81,6 +81,16 @@ public class SuperStarLog {
     private String remark;
 
     /**
+     * 任务点校验状态：通过 / 补刷中 / 未通过 / 校验失败
+     */
+    private String verifyStatus;
+
+    /**
+     * 任务点校验说明（如 已完成任务点 133/133）
+     */
+    private String verifyMessage;
+
+    /**
      * 机器码
      */
     private String machineNum;

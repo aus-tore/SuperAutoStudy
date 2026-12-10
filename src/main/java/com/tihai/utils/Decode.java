@@ -11,6 +11,7 @@ import org.jsoup.nodes.Element;
 import org.jsoup.select.Elements;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
@@ -130,6 +131,161 @@ public class Decode {
     }
 
     /**
+     * 解码课程任务点完成进度（页面文案：已完成任务点: x/y）
+     *
+     * @return [已完成任务点数, 任务点总数]，未匹配到时返回 null
+     */
+    public static int[] decodeCourseProgress(String html) {
+        if (html == null || html.isEmpty()) {
+            return null;
+        }
+        Matcher matcher = Pattern.compile("已完成任务点\\s*[:：]?\\s*<span[^>]*>\\s*(\\d+)\\s*</span>\\s*/\\s*(\\d+)")
+                .matcher(html);
+        if (matcher.find()) {
+            return new int[]{Integer.parseInt(matcher.group(1)), Integer.parseInt(matcher.group(2))};
+        }
+        return null;
+    }
+
+    /**
+     * 解码课程大纲（章 → 小节），并统计每小节/每章的任务点完成情况
+     * 页面结构：div.chapter_unit 为章，内部 li > div.chapter_item[id^=cur] 为小节
+     */
+    public static Map<String, Object> decodeCourseOutline(String html) {
+        Map<String, Object> result = new LinkedHashMap<>();
+        Document doc = Jsoup.parse(html);
+
+        List<Map<String, Object>> chapters = new ArrayList<>();
+        int totalFinished = 0;
+        int totalCount = 0;
+
+        for (Element unit : doc.select("div.chapter_unit")) {
+            Element chapterTitleEl = unit.selectFirst("div.chapter_Thats_bnt a.clicktitle");
+            if (chapterTitleEl == null) {
+                continue;
+            }
+            String chapterTitle = chapterTitleEl.text().replaceAll("\\s+", " ").trim();
+            Element numEl = unit.selectFirst("div.catalog_num em");
+            if (numEl != null && !numEl.text().trim().isEmpty()) {
+                chapterTitle = "第" + numEl.text().trim() + "章 " + chapterTitle;
+            }
+
+            List<Map<String, Object>> sections = new ArrayList<>();
+            int chapterFinished = 0;
+            int chapterTotal = 0;
+
+            for (Element item : unit.select("div.chapter_item[id]")) {
+                if (!item.id().startsWith("cur")) {
+                    continue;
+                }
+                Element titleEl = item.selectFirst("div.catalog_name a.clicktitle");
+                if (titleEl == null) {
+                    continue;
+                }
+                String sectionTitle = titleEl.text().replaceAll("\\s+", " ").trim();
+                if (sectionTitle.isEmpty()) {
+                    continue;
+                }
+
+                int sectionTotal = 1;
+                Element countEl = item.selectFirst("input.knowledgeJobCount");
+                if (countEl != null && !countEl.attr("value").trim().isEmpty()) {
+                    try {
+                        sectionTotal = Integer.parseInt(countEl.attr("value").trim());
+                    } catch (NumberFormatException ignored) {
+                    }
+                }
+                if (sectionTotal < 0) {
+                    sectionTotal = 0;
+                }
+
+                boolean locked = false;
+                Element tipEl = item.selectFirst("div.catalog_task span.bntHoverTips");
+                if (tipEl != null && tipEl.text().contains("解锁")) {
+                    locked = true;
+                }
+
+                boolean done = false;
+                Element stateEl = item.selectFirst("div.catalog_state");
+                if (stateEl != null) {
+                    done = stateEl.hasClass("icon_yiwanc") || stateEl.text().contains("已完成");
+                }
+
+                Integer pending = null;
+                Elements pendingEls = item.select("div.catalog_jindu span.catalog_points_yi");
+                if (!pendingEls.isEmpty()) {
+                    try {
+                        pending = Integer.parseInt(pendingEls.last().text().trim());
+                    } catch (NumberFormatException ignored) {
+                    }
+                }
+
+                int sectionFinished;
+                if (locked) {
+                    sectionFinished = 0;
+                } else if (done) {
+                    sectionFinished = sectionTotal;
+                } else if (pending != null) {
+                    sectionFinished = Math.max(0, Math.min(sectionTotal, sectionTotal - pending));
+                    if (pending == 0) {
+                        done = true;
+                    }
+                } else {
+                    sectionFinished = 0;
+                }
+                if (sectionTotal == 0) {
+                    done = true;
+                }
+
+                double sectionPercent = sectionTotal > 0
+                        ? Math.round(sectionFinished * 1000.0 / sectionTotal) / 10.0
+                        : (done ? 100.0 : 0.0);
+
+                Map<String, Object> section = new LinkedHashMap<>();
+                section.put("title", sectionTitle);
+                section.put("total", sectionTotal);
+                section.put("finished", sectionFinished);
+                section.put("percent", sectionPercent);
+                section.put("done", done);
+                section.put("locked", locked);
+                sections.add(section);
+
+                chapterFinished += sectionFinished;
+                chapterTotal += sectionTotal;
+            }
+
+            if (sections.isEmpty()) {
+                continue;
+            }
+
+            Map<String, Object> chapter = new LinkedHashMap<>();
+            chapter.put("title", chapterTitle);
+            chapter.put("total", chapterTotal);
+            chapter.put("finished", chapterFinished);
+            chapter.put("percent", chapterTotal > 0
+                    ? Math.round(chapterFinished * 1000.0 / chapterTotal) / 10.0 : 0.0);
+            chapter.put("sections", sections);
+            chapters.add(chapter);
+
+            totalFinished += chapterFinished;
+            totalCount += chapterTotal;
+        }
+
+        int[] overall = decodeCourseProgress(html);
+        if (overall != null) {
+            totalFinished = overall[0];
+            totalCount = overall[1];
+        }
+
+        result.put("finished", totalFinished);
+        result.put("total", totalCount);
+        result.put("percent", totalCount > 0
+                ? Math.round(totalFinished * 1000.0 / totalCount) / 10.0 : 0.0);
+        result.put("chapters", chapters);
+        return result;
+    }
+
+    /**
      * 解码任务点列表
      * 返回 Pair(任务点列表, 任务附加信息)
      */
@@ -242,6 +398,10 @@ public class Decode {
                     job.setMid(card.optString("mid"));
                     job.setEnc(card.optString("enc"));
                     job.setAid(card.optString("aid"));
+                    JSONObject property = card.optJSONObject("property");
+                    if (property != null) {
+                        job.setTitle(property.optString("title"));
+                    }
 
                     jobList.add(job);
                     continue;
@@ -262,7 +422,19 @@ public class Decode {
     public static Map<String, Object> decodeQuestionsInfo(String htmlContent) throws Exception {
         Document doc = Jsoup.parse(htmlContent);
         Map<String, Object> formData = new HashMap<>();
-        Element formTag = doc.selectFirst("form");
+        // 优先选择章节测验提交表单：页面里可能还有其他表单（如“试题报错”），直接取第一个会解析错
+        Element formTag = doc.selectFirst("form[action*=addStudentWorkNewWeb]");
+        if (formTag == null) {
+            for (Element candidate : doc.select("form")) {
+                if (candidate.selectFirst("div.singleQuesId") != null) {
+                    formTag = candidate;
+                    break;
+                }
+            }
+        }
+        if (formTag == null) {
+            formTag = doc.selectFirst("form");
+        }
         if (formTag == null) {
             return formData;
         }
@@ -310,6 +482,16 @@ public class Decode {
                     break;
                 case "3":
                     qType = "judgement";
+                    break;
+                case "4":
+                case "5":
+                case "6":
+                case "7":
+                case "8":
+                case "18":
+                case "26":
+                    // 简答 / 名词解释 / 论述 等主观题统一按填空类处理
+                    qType = "completion";
                     break;
                 default:
                     qType = "unknown";

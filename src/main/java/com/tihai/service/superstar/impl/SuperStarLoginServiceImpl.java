@@ -47,9 +47,6 @@ public class SuperStarLoginServiceImpl extends ServiceImpl<SuperStarUserMapper, 
     @Autowired
     private MapperFacade mapperFacade;
 
-    @Autowired
-    private ThreadPoolExecutor threadPoolExecutor;
-
     /**
      * 超星登录
      *
@@ -114,16 +111,15 @@ public class SuperStarLoginServiceImpl extends ServiceImpl<SuperStarUserMapper, 
                         .map(Cookie::toString)
                         .collect(Collectors.joining(", "));
 
-                CompletableFuture.runAsync(() -> {
-                    if (userByAccount != null) {
-                        userByAccount.setCookies(cookieStr);
-                        this.baseMapper.updateById(userByAccount);
-                    } else {
-                        wkUser.setCookies(cookieStr);
-                        this.save(wkUser);
-                    }
-                    startLog.setRemark(GlobalConstant.LOGIN_SUCCESS);
-                }, threadPoolExecutor);
+                // 直接同步落库：优先队列线程池只接受可比较的优先级任务，提交普通 Runnable 会抛 ClassCastException
+                if (userByAccount != null) {
+                    userByAccount.setCookies(cookieStr);
+                    this.baseMapper.updateById(userByAccount);
+                } else {
+                    wkUser.setCookies(cookieStr);
+                    this.save(wkUser);
+                }
+                startLog.setRemark(GlobalConstant.LOGIN_SUCCESS);
 
                 return cookieStr;
 
