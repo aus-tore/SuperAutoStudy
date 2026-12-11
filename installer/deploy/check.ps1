@@ -40,7 +40,7 @@ if ($portBusy) {
     exit 0
 }
 
-Start-Process -FilePath $startBat -WorkingDirectory $AppDir -WindowStyle Hidden
+Start-Process -FilePath $startBat -ArgumentList "/selfcheck" -WorkingDirectory $AppDir -WindowStyle Hidden
 
 $health = $null
 $ok = $false

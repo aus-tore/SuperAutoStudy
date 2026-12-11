@@ -242,6 +242,7 @@ public class Decode {
                         : (done ? 100.0 : 0.0);
 
                 Map<String, Object> section = new LinkedHashMap<>();
+                section.put("id", item.id().replaceFirst("^cur", ""));
                 section.put("title", sectionTitle);
                 section.put("total", sectionTotal);
                 section.put("finished", sectionFinished);
@@ -334,6 +335,21 @@ public class Decode {
                 if (card.optBoolean("isPassed", false)) {
                     continue;
                 }
+                // 图书任务点（insertbook）：type 为空，需按 property.module 识别
+                JSONObject cardProperty = card.optJSONObject("property");
+                if (cardProperty != null && "insertbook".equals(cardProperty.optString("module"))
+                        && !card.optString("jobid").isEmpty()) {
+                    Job job = new Job();
+                    job.setType("book");
+                    job.setJobId(card.optString("jobid"));
+                    job.setJToken(card.optString("jtoken"));
+                    job.setMid(card.optString("mid"));
+                    job.setOtherInfo(card.optString("otherInfo"));
+                    job.setTitle(cardProperty.optString("bookname"));
+                    job.setName(cardProperty.optString("bookname"));
+                    jobList.add(job);
+                    continue;
+                }
                 // 不属于任务点的任务
                 if (!card.has("job") || !card.getBoolean("job")) {
                     if (card.has("type") && "read".equals(card.getString("type"))) {
@@ -414,6 +430,14 @@ public class Decode {
                 // 调查问卷（vote）等任务忽略
                 if ("vote".equals(card.optString("type"))) {
                     continue;
+                }
+                // 未支持的任务点（讨论、直播、实践成果等）：打印类型，便于定位“刷不上去”的原因
+                if (card.optBoolean("job", false)) {
+                    JSONObject unsupportedProperty = card.optJSONObject("property");
+                    String unsupportedTitle = unsupportedProperty == null ? "" : unsupportedProperty.optString("title");
+                    System.out.println("未支持的任务点类型: type=" + card.optString("type")
+                            + " jobid=" + card.optString("jobid")
+                            + " title=" + unsupportedTitle);
                 }
             }
         }

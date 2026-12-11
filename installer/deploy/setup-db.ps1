@@ -171,6 +171,14 @@ if (Test-Path $schema) {
 
 Write-Utf8 $portFile "$dbPort"
 
+# 兼容旧版安装：早期建表脚本的 th_wk_user 缺少主键列 id，会导致用户/日志查询报 Unknown column 'id'
+$hasId = & $client @("--user=root", "--password=$DbPassword", "--host=localhost", "--port=$dbPort", "-N", "-B", $DbName, "-e", "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='th_wk_user' AND COLUMN_NAME='id';") 2>$null
+if (("$hasId".Trim()) -eq "0") {
+    Log "检测到 th_wk_user 缺少 id 列，开始补齐"
+    $code = Invoke-MySql @("--user=root", "--password=$DbPassword", "--host=localhost", "--port=$dbPort", $DbName, "-e", "ALTER TABLE ``th_wk_user`` ADD COLUMN ``id`` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY FIRST;")
+    if ($code -eq 0) { Log "th_wk_user.id 补齐完成" } else { Log "th_wk_user.id 补齐失败，请检查日志" }
+}
+
 $cfgDir = Join-Path $AppDir "app\config"
 $cfgPath = Join-Path $cfgDir "application-dev.yml"
 $logPath = (Join-Path $AppDir "logs\superauto.log").Replace("\", "/")

@@ -37,12 +37,14 @@ CREATE TABLE IF NOT EXISTS `th_wk_queue` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='网课任务队列表';
 
 CREATE TABLE IF NOT EXISTS `th_wk_user` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT 'id',
   `account` varchar(255) DEFAULT NULL COMMENT '账号',
   `password` varchar(255) DEFAULT NULL COMMENT '密码',
   `school_name` varchar(255) DEFAULT NULL COMMENT '学校名称',
   `name` varchar(255) DEFAULT NULL COMMENT '姓名',
   `fid` bigint DEFAULT NULL COMMENT '学校id',
-  `cookies` text COMMENT '用户当前cookie'
+  `cookies` text COMMENT '用户当前cookie',
+  PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='网课-用户信息表';
 
 CREATE TABLE IF NOT EXISTS `th_wk_work` (

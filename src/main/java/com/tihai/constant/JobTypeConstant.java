@@ -11,6 +11,7 @@ public class JobTypeConstant {
     public static final String VIDEO = "video";
     public static final String DOCUMENT = "document";
     public static final String READ = "read";
+    public static final String BOOK = "book";
     public static final String QUESTION = "workid";
 }
 

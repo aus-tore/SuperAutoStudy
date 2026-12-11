@@ -502,21 +502,32 @@ public class CourseUtil {
         OkHttpClient client = initSession(false, false);
         List<Job> jobList = new ArrayList<>();
         List<JobInfo> jobInfo = new ArrayList<>();
-        String[] possibleNums = {"0", "1", "2"};
-        for (String num : possibleNums) {
+        Set<String> seenJobIds = new HashSet<>();
+        // 一个知识点可能拆成多页卡片（num=0,1,2,3…），之前的实现只取 0~2，
+        // 导致 3 页之后的任务点（例如“实践教学成果”里的视频）永远刷不到。
+        for (int num = 0; num <= 20; num++) {
             String url = String.format("https://mooc1.chaoxing.com/mooc-ans/knowledge/cards?clazzid=%s&courseid=%s&knowledgeid=%s&num=%s&ut=s&cpi=%s&v=20160407-3&mooc2=1",
                     clazzId, courseId, knowledgeId, num, cpi);
             Request request = new Request.Builder().url(url).build();
             Response response = client.newCall(request).execute();
             String respText = response.body().string();
+            // 没有 attachments 说明该知识点已经没有更多卡片页
+            if (!respText.contains("\"attachments\"")) {
+                break;
+            }
             Pair<List<Job>, JobInfo> result = Decode.decodeCourseCard(respText);
             List<Job> _jobList = result.getFirst();
-
             List<JobInfo> _jobInfo = Arrays.asList(result.getSecond());
             if (Boolean.TRUE.equals(_jobInfo.get(0).getNotOpen())) {
                 return new Pair<>(new ArrayList<>(), _jobInfo);
             }
-            jobList.addAll(_jobList);
+            for (Job job : _jobList) {
+                String jobId = job.getJobId();
+                if (jobId != null && !jobId.isEmpty() && !seenJobIds.add(jobId)) {
+                    continue;
+                }
+                jobList.add(job);
+            }
             jobInfo.addAll(_jobInfo);
         }
         return new Pair<>(jobList, jobInfo);
@@ -678,6 +689,35 @@ public class CourseUtil {
             log.setRemark("阅读任务学习 -> " + respJson.get("msg"));
         }
         superStarLogService.saveLog(log);
+    }
+
+    /**
+     * 图书任务点（insertbook）：调用 /job/book 上报“已翻到最后一页”，任务点即完成
+     * （等价于在网页里点进图书再返回，不需要真的读完）
+     */
+    public void studyBook(Course course, Job job, JobInfo jobInfo, SuperStarLog log)
+            throws IOException {
+        OkHttpClient client = initSession(false, false);
+        HttpUrl url = HttpUrl.parse("https://mooc1.chaoxing.com/mooc-ans/job/book").newBuilder()
+                .addQueryParameter("jobid", job.getJobId())
+                .addQueryParameter("knowledgeid", jobInfo.getKnowledgeid())
+                .addQueryParameter("courseid", course.getCourseId())
+                .addQueryParameter("clazzid", String.valueOf(course.getClazzId()))
+                .addQueryParameter("jtoken", job.getJToken())
+                .addQueryParameter("checkMicroTopic", "true")
+                .addQueryParameter("microTopicId", "")
+                .build();
+        Request request = new Request.Builder().url(url).build();
+        try (Response response = client.newCall(request).execute()) {
+            String body = response.body() == null ? "" : response.body().string();
+            String name = job.getTitle() == null ? String.valueOf(job.getJobId()) : job.getTitle();
+            if (response.code() == 200 && body.contains("\"status\":true")) {
+                log.setRemark("图书任务完成: " + name);
+            } else {
+                log.setRemark("图书任务上报失败 -> [" + response.code() + "]" + body);
+            }
+            superStarLogService.saveLog(log);
+        }
     }
 
     /**

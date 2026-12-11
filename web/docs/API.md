@@ -38,7 +38,7 @@
 - `POST /chaoxing/dashboard/ai/test`：用当前配置发起一次最小 `chat/completions` 请求，返回 `ok`、`httpStatus`、`costMs`、`reply` 或 `message`。
 - `DELETE /chaoxing/dashboard/ai/config`：清除已保存的 Key。
 
-配置文件位置：默认 `用户目录/.superautostudy/ai.properties`；可用启动参数 `-Dsas.config.dir=目录` 覆盖。
+配置文件位置：默认 `安装目录/data/ai.dat`（API Key 由 Windows DPAPI 加密）；可用启动参数 `-Dsas.config.dir=目录` 覆盖。
 
 ## 五、环境自检
 

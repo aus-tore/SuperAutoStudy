@@ -512,6 +512,9 @@ public class SuperStarTaskServiceImpl extends ServiceImpl<SuperStarMapper, Super
         log.setVerifyStatus(null);
         log.setVerifyMessage(null);
 
+        // 指针直接推进到第一个未全部完成的小节，避免每次启动都从第 1 节逐节请求页面空转
+        pointIndex = skipFinishedSections(readyCourse, chapterPointList, pointIndex);
+
 
         while (pointIndex < chapterPointList.size()) {
 
@@ -570,6 +573,58 @@ public class SuperStarTaskServiceImpl extends ServiceImpl<SuperStarMapper, Super
     }
 
     /**
+     * 依据课程大纲把指针推进到第一个未全部完成的小节
+     * 大纲拉取或解析失败时保持原指针，退回逐节检查的旧行为
+     */
+    private int skipFinishedSections(Course readyCourse, List<ChapterPoint> chapterPointList, int pointIndex) {
+        if (pointIndex >= chapterPointList.size()) {
+            return pointIndex;
+        }
+        try {
+            String html = courseUtil.getCourseChapterHtml(readyCourse.getCourseId(),
+                    readyCourse.getClazzId().toString(), readyCourse.getCpi());
+            Map<String, Object> outline = Decode.decodeCourseOutline(html);
+            Object chaptersObj = outline.get("chapters");
+            if (!(chaptersObj instanceof List)) {
+                return pointIndex;
+            }
+            Set<String> finishedIds = new HashSet<>();
+            for (Object chapterObj : (List<?>) chaptersObj) {
+                if (!(chapterObj instanceof Map)) {
+                    continue;
+                }
+                Object sectionsObj = ((Map<?, ?>) chapterObj).get("sections");
+                if (!(sectionsObj instanceof List)) {
+                    continue;
+                }
+                for (Object sectionObj : (List<?>) sectionsObj) {
+                    if (!(sectionObj instanceof Map)) {
+                        continue;
+                    }
+                    Map<?, ?> section = (Map<?, ?>) sectionObj;
+                    if (Boolean.TRUE.equals(section.get("done")) && section.get("id") != null) {
+                        finishedIds.add(String.valueOf(section.get("id")));
+                    }
+                }
+            }
+            if (finishedIds.isEmpty()) {
+                return pointIndex;
+            }
+            int start = pointIndex;
+            while (pointIndex < chapterPointList.size()
+                    && finishedIds.contains(chapterPointList.get(pointIndex).getId())) {
+                pointIndex++;
+            }
+            if (pointIndex > start) {
+                System.out.println("跳过已完成小节 " + (pointIndex - start) + " 个，从第 " + (pointIndex + 1) + " 个小节开始");
+            }
+            return pointIndex;
+        } catch (Exception e) {
+            return pointIndex;
+        }
+    }
+
+    /**
      * 处理单个小节下的全部任务点
      *
      * @return -1 章节未解锁，0 无任务点，1 已处理
@@ -616,6 +671,9 @@ public class SuperStarTaskServiceImpl extends ServiceImpl<SuperStarMapper, Super
                         break;
                     case JobTypeConstant.READ:
                         courseUtil.studyRead(readyCourse, job, jobInfo.get(0), log);
+                        break;
+                    case JobTypeConstant.BOOK:
+                        courseUtil.studyBook(readyCourse, job, jobInfo.get(0), log);
                         break;
                     case JobTypeConstant.QUESTION:
                         courseUtil.studyWork(readyCourse, job, jobInfo.get(0), log);

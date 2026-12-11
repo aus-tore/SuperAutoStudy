@@ -13,7 +13,7 @@
 ## 二、配置与隐私红线
 
 - 仓库与安装包中绝不出现：真实 API Key、账号密码、题库数据。
-- `application-dev.yml` 的 `ai.api-key` 必须留空；真实 Key 由使用者在控制台「AI 接入」填写，保存在安装目录 `data\ai.properties`（源码运行时为运行目录 `data`），不得写入系统盘。
+- `application-dev.yml` 的 `ai.api-key` 必须留空；真实 Key 由使用者在控制台「AI 接入」填写，保存在安装目录 `data\ai.dat`（DPAPI 加密，源码运行时为运行目录 `data`），不得写入系统盘。
 - `application-dev.yml` 已加入 `.gitignore`，提交前确认 `git status` 没有真实配置。
 - 数据库账号密码属于安装环境配置，安装时由使用者确认，不写进仓库。
 

@@ -17,7 +17,7 @@
 - 程序：`<安装目录>\app`（jpackage 应用与内置 Java 运行时）。
 - MySQL 运行环境：`<安装目录>\mysql`。
 - 题库与学习记录：`<安装目录>\mysql\data`（MySQL 数据目录）。
-- AI 配置：`<安装目录>\data\ai.properties`。
+- AI 配置：`<安装目录>\data\ai.dat`（API Key 使用 Windows DPAPI 加密，仅当前 Windows 用户可解密）。
 - 日志与自检报告：`<安装目录>\logs`。
 - 安装过程会临时解压到系统临时目录，安装完成后自动删除，不会在系统盘留下程序或数据。
 

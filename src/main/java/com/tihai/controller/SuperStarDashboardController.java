@@ -133,4 +133,64 @@ public class SuperStarDashboardController {
         runningTaskRegistry.pause(account, course);
         return R.ok("已暂停，正在停止该课程");
     }
+
+    /**
+     * 关闭前自检：统计未完成任务数量，供前端“一键关闭”弹窗确认
+     */
+    @GetMapping("/selfcheck")
+    public R selfcheck() {
+        Map<String, Object> data = new HashMap<>();
+        Map<Integer, Long> counts = new HashMap<>();
+        for (int status = 0; status <= 6; status++) {
+            LambdaQueryWrapper<SuperStarTask> wrapper = new LambdaQueryWrapper<>();
+            wrapper.eq(SuperStarTask::getStatus, status);
+            counts.put(status, (long) taskService.count(wrapper));
+        }
+        long unfinished = counts.getOrDefault(0, 0L) + counts.getOrDefault(1, 0L)
+                + counts.getOrDefault(2, 0L) + counts.getOrDefault(3, 0L)
+                + counts.getOrDefault(6, 0L);
+        data.put("statusCounts", counts);
+        data.put("unfinished", unfinished);
+        data.put("finished", counts.getOrDefault(4, 0L));
+        return R.ok().put(data);
+    }
+
+    /**
+     * 一键关闭：停止刷课线程池后退出程序（守护进程检测到主动退出后不会再拉起）
+     */
+    @PostMapping("/shutdown")
+    public R shutdown() {
+        exitLater(true);
+        return R.ok("正在退出程序");
+    }
+
+    /**
+     * 单独重启后端：进程退出后由守护进程（watchdog）自动拉起；没有守护进程时需手动 start.bat
+     */
+    @PostMapping("/backend/restart")
+    public R restartBackend() {
+        exitLater(false);
+        return R.ok("后端正在重启，请稍候刷新页面");
+    }
+
+    private void exitLater(boolean fullShutdown) {
+        Thread t = new Thread(() -> {
+            try {
+                if (fullShutdown) {
+                    new Thread(() -> {
+                        try {
+                            taskService.shutdownThreadPoolGracefully();
+                        } catch (Exception ignore) {
+                        }
+                    }).start();
+                }
+                Thread.sleep(fullShutdown ? 3000 : 800);
+            } catch (InterruptedException ignore) {
+                Thread.currentThread().interrupt();
+            }
+            System.exit(0);
+        }, fullShutdown ? "shutdown-hook" : "restart-hook");
+        t.setDaemon(false);
+        t.start();
+    }
 }

@@ -394,6 +394,14 @@
       <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;stroke:var(--accent)"><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><circle cx="12" cy="12" r="4"/></svg>
       智能诊断
     </button>
+    <button class="btn sm" id="btn-restart-backend" title="重启后端服务（守护进程会自动拉起，页面稍后自动重连）">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;stroke:var(--amber)"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/></svg>
+      重启后端
+    </button>
+    <button class="btn sm" id="btn-exit" title="关闭前自检任务完成情况，确认后退出整个程序（含随包 MySQL）">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;stroke:var(--red)"><path d="M12 3v9"/><path d="M6.5 6.5a8 8 0 1 0 11 0"/></svg>
+      一键关闭
+    </button>
     <span class="guide" data-guide="连接设置|1. 后端服务默认运行在 http://localhost:3030；|2. 若你改了端口，修改左侧输入框后点“检测连接”；|3. 状态灯变绿表示后端与数据库均可用；|4. 地址会自动保存在本机浏览器中。">操作指南</span>
   </div>
 </header>
@@ -484,7 +492,7 @@
         </ol>
         <div class="mini">
           其他 OpenAI 兼容服务（如自建中转）也可用：把接口地址换成对方提供的 <code>.../v1</code> 地址，模型 ID 填对方要求的值即可。<br>
-          Key 仅保存在本机安装目录 <code id="ai-config-path">data/ai.properties</code>（默认 D 盘），不会上传、不会打进安装包；不配置时只使用本地题库与默认答案。<br>
+          Key 仅保存在本机安装目录 <code id="ai-config-path">data/ai.dat</code>（默认 D 盘，使用 Windows DPAPI 加密，只对当前 Windows 用户可解密），不会上传、不会打进安装包；不配置时只使用本地题库与默认答案。<br>
           费用提示：测试与 AI 作答会消耗 token，费用由你所使用的平台按量计费。
         </div>
       </div>
@@ -494,6 +502,30 @@
       <button class="btn primary" id="btn-ai-save">保存配置</button>
       <div class="spacer"></div>
       <button class="btn danger-ghost" id="btn-ai-clear">清除配置</button>
+    </div>
+  </div>
+</div>
+
+<!-- 一键关闭自检弹窗 -->
+<div class="modal-mask" id="exit-pop">
+  <div class="modal" style="width:min(560px,94vw)" role="dialog" aria-label="关闭前自检">
+    <div class="modal-head">
+      <div class="modal-title">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v9"/><path d="M6.5 6.5a8 8 0 1 0 11 0"/></svg>
+        关闭前自检
+      </div>
+      <div class="spacer" style="flex:1"></div>
+      <button class="btn sm ghost" id="btn-exit-cancel">取消</button>
+    </div>
+    <div class="modal-body">
+      <div class="ai-state"><span class="dot" id="exit-dot"></span><span id="exit-summary">正在检查任务完成情况…</span></div>
+      <div class="hint" id="exit-detail" style="margin-top:10px;min-height:20px"></div>
+      <div class="hint" id="exit-warn" style="display:none;color:var(--amber)">仍有未完成任务：退出后本次刷课会立即停止，随包 MySQL 也会一起关闭。之后可再次双击桌面快捷方式继续。</div>
+    </div>
+    <div class="modal-foot">
+      <div class="spacer"></div>
+      <button class="btn" id="btn-exit-cancel2">继续刷课</button>
+      <button class="btn danger" id="btn-exit-confirm">确认退出</button>
     </div>
   </div>
 </div>
@@ -2386,6 +2418,111 @@
 
   $("btn-diag").addEventListener("click", runDiagnosis);
   $("btn-fix").addEventListener("click", applyFixes);
+
+  /* ---------------- 后端重启 / 一键关闭 ---------------- */
+  const WATCHDOG = "http://127.0.0.1:3031";
+
+  async function watchdog(path, timeout){
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeout || 2500);
+    try {
+      const r = await fetch(WATCHDOG + path, { signal: ctrl.signal });
+      return r.ok ? await r.text() : null;
+    } catch (e) {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async function waitBackendReady(maxSeconds){
+    const deadline = Date.now() + maxSeconds * 1000;
+    while (Date.now() < deadline) {
+      try {
+        await api("/chaoxing/dashboard/health");
+        setConn(true, "已连接 · " + nowStr());
+        return true;
+      } catch (e) {
+        await sleep(1500);
+      }
+    }
+    return false;
+  }
+
+  $("btn-restart-backend").addEventListener("click", async () => {
+    if (!confirm("确定要重启后端服务吗？正在刷课的任务会中断，重启后可从任务列表继续。")) return;
+    toast("正在重启后端…");
+    const w = await watchdog("/restart");
+    if (w === null) {
+      try {
+        await api("/chaoxing/dashboard/backend/restart", { method: "POST" });
+      } catch (e) {
+        toast("重启失败：" + e.message, "err");
+        return;
+      }
+    }
+    setConn(false, "后端重启中…");
+    $("conn-dot").className = "dot busy";
+    const ok = await waitBackendReady(90);
+    if (ok) {
+      toast("后端已恢复", "ok");
+      await refreshAll(true);
+    } else {
+      setConn(false, "重启超时");
+      toast("后端未在预期时间内恢复，请检查守护进程或手动运行 start.bat", "err");
+    }
+  });
+
+  async function openExitCheck(){
+    $("exit-pop").classList.add("open");
+    $("exit-summary").textContent = "正在检查任务完成情况…";
+    $("exit-detail").textContent = "";
+    $("exit-warn").style.display = "none";
+    $("btn-exit-confirm").disabled = false;
+    $("exit-dot").className = "dot busy";
+    try {
+      const r = await api("/chaoxing/dashboard/selfcheck");
+      const d = r.data || {};
+      const c = d.statusCounts || {};
+      const unfinished = d.unfinished || 0;
+      $("exit-dot").className = "dot " + (unfinished > 0 ? "busy" : "on");
+      $("exit-summary").textContent = unfinished > 0
+        ? "仍有 " + unfinished + " 个任务未完成"
+        : "所有任务均已完成，可以安全退出";
+      $("exit-detail").textContent = "已完成 " + (c[4] || 0) + " · 进行中 " + (c[1] || 0)
+        + " · 队列中 " + (c[2] || 0) + " · 待处理 " + (c[0] || 0)
+        + " · 暂停 " + (c[6] || 0) + " · 异常 " + (c[5] || 0);
+      $("exit-warn").style.display = unfinished > 0 ? "block" : "none";
+    } catch (e) {
+      $("exit-dot").className = "dot off";
+      $("exit-summary").textContent = "后端已断开（仍可退出程序）";
+      $("exit-warn").style.display = "block";
+    }
+  }
+
+  async function doExit(){
+    $("btn-exit-confirm").disabled = true;
+    $("exit-summary").textContent = "正在停止刷课并退出后端…";
+    $("exit-warn").style.display = "none";
+    $("exit-dot").className = "dot busy";
+    // 先通知守护进程退出（避免它把刚关闭的后端又拉起来），再让后端自己优雅退出
+    const wd = await watchdog("/exit", 4000);
+    if (wd === null) {
+      try { await api("/chaoxing/dashboard/shutdown", { method: "POST" }); } catch (e) {}
+    }
+    setTimeout(() => {
+      $("exit-dot").className = "dot off";
+      $("exit-summary").textContent = "程序已退出，可以直接关闭此页面";
+      $("exit-detail").textContent = "随包 MySQL 已停止；再次使用请双击桌面快捷方式。";
+      try { window.close(); } catch (e) {}
+    }, 1800);
+  }
+
+  $("btn-exit").addEventListener("click", openExitCheck);
+  $("btn-exit-cancel").addEventListener("click", () => $("exit-pop").classList.remove("open"));
+  $("btn-exit-cancel2").addEventListener("click", () => $("exit-pop").classList.remove("open"));
+  $("btn-exit-confirm").addEventListener("click", doExit);
+  $("exit-pop").addEventListener("click", (ev) => { if (ev.target.id === "exit-pop") $("exit-pop").classList.remove("open"); });
 
   /* ---------------- 连接与初始化 ---------------- */
   $("btn-ping").addEventListener("click", async () => {

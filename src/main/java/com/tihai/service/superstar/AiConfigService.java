@@ -28,14 +28,16 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * @Description : AI 接口配置的运行时读写
- * 配置保存在用户目录（默认 ~/.superautostudy/ai.properties），安装包内只放空配置，
+ * 配置保存在安装目录的 data/ai.dat（可用 -Dsas.config.dir 覆盖），API Key 使用
+ * Windows DPAPI（CurrentUser）加密，安装包内只放空配置。
  * 每个使用者安装后自行填写自己的 API Key，不会随程序分发。
  **/
 @Service
 @Slf4j
 public class AiConfigService {
 
-    private static final String FILE_NAME = "ai.properties";
+    private static final String FILE_NAME = "ai.dat";
+    private static final String LEGACY_FILE_NAME = "ai.properties";
     private static final String DEFAULT_BASE_URL = "https://ark.cn-beijing.volces.com/api/v3";
 
     private final AiProperties aiProperties;
@@ -71,6 +73,7 @@ public class AiConfigService {
     private void load() {
         Path path = configPath();
         if (!Files.isRegularFile(path)) {
+            loadLegacy();
             log.info("AI 未配置：可在控制台“AI 接入”中填写 API Key（配置文件：{}）", path);
             return;
         }
@@ -81,9 +84,86 @@ public class AiConfigService {
             log.warn("AI 配置文件读取失败：{}（{}）", path, e.getMessage());
             return;
         }
-        apply(props.getProperty("base-url"), props.getProperty("api-key"),
+        String key = "";
+        String cipher = props.getProperty("api-key-dpapi");
+        if (notBlank(cipher)) {
+            try {
+                key = dpapi(false, cipher.trim());
+            } catch (Exception e) {
+                log.warn("API Key 解密失败（可能是换了 Windows 用户或拷贝了别的机器的配置文件）：{}", e.getMessage());
+            }
+        }
+        // 兼容旧版本的明文 key 字段
+        if (!notBlank(key)) {
+            key = props.getProperty("api-key");
+        }
+        apply(props.getProperty("base-url"), key,
                 props.getProperty("model"), props.getProperty("thinking-type"));
         log.info("AI 配置已从 {} 载入，当前状态：{}", path, configured() ? "已配置" : "未配置");
+    }
+
+    /** 迁移旧版明文配置（ai.properties）：重新加密保存后删除明文文件 */
+    private void loadLegacy() {
+        Path legacy = configPath().resolveSibling(LEGACY_FILE_NAME);
+        if (!Files.isRegularFile(legacy)) {
+            return;
+        }
+        Properties props = new Properties();
+        try (InputStream in = Files.newInputStream(legacy)) {
+            props.load(new java.io.InputStreamReader(in, StandardCharsets.UTF_8));
+        } catch (Exception e) {
+            log.warn("旧版 AI 配置读取失败：{}（{}）", legacy, e.getMessage());
+            return;
+        }
+        apply(props.getProperty("base-url"), props.getProperty("api-key"),
+                props.getProperty("model"), props.getProperty("thinking-type"));
+        if (notBlank(aiProperties.getApiKey())) {
+            try {
+                persist();
+                Files.deleteIfExists(legacy);
+                log.info("旧版明文 AI 配置已加密迁移到 {}，并删除明文文件", configPath());
+            } catch (Exception e) {
+                log.warn("旧版 AI 配置迁移失败：{}", e.getMessage());
+            }
+        }
+    }
+
+    /**
+     * 调用 Windows DPAPI（当前用户范围）加解密，密钥由系统托管，无需用户再记密码。
+     *
+     * @param encrypt true=加密，false=解密
+     */
+    private static String dpapi(boolean encrypt, String input) throws Exception {
+        String script = encrypt
+                ? "Add-Type -AssemblyName System.Security;" +
+                  "$b=[Text.Encoding]::UTF8.GetBytes($env:SAS_SECRET);" +
+                  "$p=[Security.Cryptography.ProtectedData]::Protect($b,$null,'CurrentUser');" +
+                  "[Convert]::ToBase64String($p)"
+                : "Add-Type -AssemblyName System.Security;" +
+                  "$b=[Convert]::FromBase64String($env:SAS_SECRET);" +
+                  "$p=[Security.Cryptography.ProtectedData]::Unprotect($b,$null,'CurrentUser');" +
+                  "[Text.Encoding]::UTF8.GetString($p)";
+        ProcessBuilder pb = new ProcessBuilder("powershell", "-NoProfile", "-NonInteractive", "-Command", script);
+        pb.environment().put("SAS_SECRET", input);
+        pb.redirectErrorStream(true);
+        Process process = pb.start();
+        StringBuilder out = new StringBuilder();
+        try (java.io.BufferedReader reader = new java.io.BufferedReader(
+                new java.io.InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                out.append(line);
+            }
+        }
+        if (!process.waitFor(20, TimeUnit.SECONDS)) {
+            process.destroyForcibly();
+            throw new IllegalStateException("DPAPI 调用超时");
+        }
+        String result = out.toString().trim();
+        if (process.exitValue() != 0 || result.isEmpty()) {
+            throw new IllegalStateException("DPAPI 调用失败：" + result);
+        }
+        return result;
     }
 
     private void apply(String baseUrl, String apiKey, String model, String thinkingType) {
@@ -229,15 +309,21 @@ public class AiConfigService {
         Path path = configPath();
         Properties props = new Properties();
         props.setProperty("base-url", nullToEmpty(aiProperties.getBaseUrl()));
-        props.setProperty("api-key", nullToEmpty(aiProperties.getApiKey()));
         props.setProperty("model", nullToEmpty(aiProperties.getModel()));
         props.setProperty("thinking-type", nullToEmpty(aiProperties.getThinkingType()));
+        if (notBlank(aiProperties.getApiKey())) {
+            try {
+                props.setProperty("api-key-dpapi", dpapi(true, aiProperties.getApiKey().trim()));
+            } catch (Exception e) {
+                throw new IllegalStateException("API Key 加密失败：" + e.getMessage(), e);
+            }
+        }
         try {
             if (path.getParent() != null) {
                 Files.createDirectories(path.getParent());
             }
             try (Writer writer = new OutputStreamWriter(Files.newOutputStream(path), StandardCharsets.UTF_8)) {
-                props.store(writer, "SuperAutoStudy AI config (local only, please do not commit)");
+                props.store(writer, "SuperAutoStudy AI config (api-key encrypted by Windows DPAPI, current user only)");
             }
         } catch (Exception e) {
             throw new IllegalStateException("配置文件写入失败：" + e.getMessage(), e);
