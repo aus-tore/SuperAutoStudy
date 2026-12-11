@@ -599,16 +599,14 @@ public class SuperStarTaskServiceImpl extends ServiceImpl<SuperStarMapper, Super
                 switch (job.getType()) {
 
                     case JobTypeConstant.VIDEO:
-                        boolean isAudio = false;
+                        // 音频任务点（.mp3/.m4a 等）必须用 Audio 上报，用 Video 会被学习通判为无权限（403 code=6）
+                        boolean audioFirst = isAudioJob(job);
                         try {
-                            courseUtil.studyVideo(readyCourse, job, jobInfo.get(0), studyProperties.getSpeed(), "Video", log);
+                            courseUtil.studyVideo(readyCourse, job, jobInfo.get(0), studyProperties.getSpeed(), audioFirst ? "Audio" : "Video", log);
                         } catch (Exception e) {
-                            isAudio = true;
-                        }
-                        if (isAudio) {
                             try {
-                                courseUtil.studyVideo(readyCourse, job, jobInfo.get(0), studyProperties.getSpeed(), "Audio", log);
-                            } catch (Exception e) {
+                                courseUtil.studyVideo(readyCourse, job, jobInfo.get(0), studyProperties.getSpeed(), audioFirst ? "Video" : "Audio", log);
+                            } catch (Exception ex) {
                                 log.setErrorMessage("异常任务 -> 章节: " + job.getId() + "，已跳过");
                             }
                         }
@@ -643,6 +641,14 @@ public class SuperStarTaskServiceImpl extends ServiceImpl<SuperStarMapper, Super
             sleepTaskGap();
         }
         return 1;
+    }
+
+    /**
+     * 判断任务点是否为音频：按任务名后缀识别（学习通把音频也归在 VIDEO 类型里）
+     */
+    private boolean isAudioJob(Job job) {
+        String name = job.getName() == null ? "" : job.getName().toLowerCase();
+        return name.endsWith(".mp3") || name.endsWith(".m4a") || name.endsWith(".aac") || name.endsWith(".wav");
     }
 
     /**
