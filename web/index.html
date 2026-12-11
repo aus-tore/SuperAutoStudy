@@ -2556,7 +2556,14 @@
   });
 
   renderPending();
-  loadAiConfig(true);
+  // 首次使用引导：未配置 AI Key 时自动弹出「AI 接入」窗口（每个浏览器会话只弹一次，可关闭稍后配置）
+  loadAiConfig(true).then((cfg) => {
+    const configured = !!(cfg && cfg.hasKey);
+    if (!configured && !sessionStorage.getItem("sas-ai-guide-shown")) {
+      sessionStorage.setItem("sas-ai-guide-shown", "1");
+      setTimeout(() => openAiPop(), 600);
+    }
+  });
   refreshAll(true);
   state.timer = setInterval(() => {
     if (!document.hidden && !state.diagnosing) refreshAll(true);
